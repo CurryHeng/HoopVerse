@@ -344,7 +344,7 @@
                 <div class="gallery-form-heading">
                     <div>
                         <h3>记录一场球</h3>
-                        <p>支持 JPG、PNG、GIF、WebP，单张不超过 5MB。</p>
+                        <p>管理员审核通过后公开展示。支持 JPG、PNG、GIF、WebP，单张不超过 5MB。</p>
                     </div>
                     <button type="button" id="gallery-form-close" class="gallery-close-btn" aria-label="关闭">×</button>
                 </div>
@@ -375,7 +375,7 @@
                     <img id="gallery-preview" class="gallery-preview hidden" alt="待上传照片预览">
                 </div>
                 <div id="gallery-form-message" class="gallery-form-message hidden"></div>
-                <button id="gallery-submit" type="submit" class="btn-submit">保存到回忆图库</button>
+                <button id="gallery-submit" type="submit" class="btn-submit">提交照片审核</button>
             </form>
 
             <div class="gallery-toolbar">
@@ -474,6 +474,8 @@
                 <button class="admin-tab active" data-tab="admin-users">用户管理</button>
                 <button class="admin-tab" data-tab="admin-submissions">球员申请</button>
                 <button class="admin-tab" data-tab="admin-uploads">上传管理</button>
+                <button class="admin-tab" data-tab="admin-gallery">相册审核</button>
+                <button class="admin-tab" data-tab="admin-publish">静态资源管理</button>
                 <button class="admin-tab" data-tab="admin-analyzes">分析记录</button>
             </div>
 
@@ -536,6 +538,33 @@
                             </tr>
                         </thead>
                         <tbody id="admin-uploads-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="admin-gallery" class="admin-tab-content hidden">
+                <div class="review-toolbar">
+                    <h3>待审核的比赛照片</h3>
+                    <button id="review-refresh" class="btn-admin-primary">刷新</button>
+                </div>
+                <p id="review-message" role="status"></p>
+                <div id="review-photos" class="memory-grid"></div>
+            </div>
+
+            <div id="admin-publish" class="admin-tab-content hidden">
+                <h3>发布球星资料到 GitHub</h3>
+                <p>每位球星的资料、当前头像和动作图一起发布到 gh-pages。比赛相册不参与发布。</p>
+                <p>图片提交后，请等待网站更新，再点击「验证并清理」。核对成功后将删除对应的云端副本。</p>
+                <div class="review-toolbar">
+                    <button id="publish-all" class="btn-admin-primary" disabled>发布全部待发布项</button>
+                    <button id="verify-all" class="btn-admin-primary" disabled>全部验证并清理</button>
+                    <button id="publish-refresh" class="btn-admin-primary">刷新状态</button>
+                </div>
+                <p role="status" id="publish-message"></p>
+                <div class="admin-table-wrapper">
+                    <table class="admin-table">
+                        <thead><tr><th>球星</th><th>资源</th><th>GitHub 状态</th><th>操作</th></tr></thead>
+                        <tbody id="publish-rows"></tbody>
                     </table>
                 </div>
             </div>
@@ -666,5 +695,6 @@
 
     <script src="js/cloud.js"></script>
     <script src="js/main.js"></script>
+    <script src="js/review.js"></script>
 </body>
 </html>
