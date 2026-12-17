@@ -19,11 +19,15 @@
 4. 编辑 **WSGI configuration file**，内容：
    ```python
    import sys, os
+   os.environ['SECRET_KEY'] = '替换为随机生成的长字符串'
    path = '/home/CurryHeng/basketballtest'
    if path not in sys.path:
        sys.path.append(path)
    from app import app as application
    ```
+
+   可先用 `python -c "import secrets; print(secrets.token_urlsafe(48))"` 生成
+   `SECRET_KEY`，部署环境不要使用源码中的本地开发默认值。
 5. **Static files** 设置：
 
    | URL | Directory |

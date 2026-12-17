@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
+    <link rel="icon" type="image/svg+xml" href="images/basketball-placeholder.svg">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>篮球球星资料库</title>
     <link rel="stylesheet" href="css/style.css">
@@ -11,6 +12,8 @@
         <button class="nav-btn active" data-page="home">球星资料库</button>
         <button class="nav-btn" data-page="talent">天赋分析</button>
         <button class="nav-btn" data-page="rankings">排行榜</button>
+        <button class="nav-btn" data-page="rules">规则介绍</button>
+        <button class="nav-btn" data-page="gallery">回忆图库</button>
         <button class="nav-btn" onclick="location.href='image-search.html'" data-external>图片搜索</button>
         <button class="nav-btn" onclick="location.href='contribute.html'" data-external>贡献图片</button>
         <button id="admin-nav-btn" class="nav-btn hidden" data-page="admin">管理</button>
@@ -115,6 +118,15 @@
                     </div>
                 </div>
 
+                <label class="ai-consent-card">
+                    <input type="checkbox" name="useAI" checked>
+                    <span class="ai-consent-icon">✨</span>
+                    <span>
+                        <strong>尝试生成 AI 个性化解读</strong>
+                        <small>仅向学校大模型发送体测和球场数据，不发送账号或邮箱。学校接口不可用时，仍会提供基础评分和球星匹配。</small>
+                    </span>
+                </label>
+
                 <button type="submit" class="btn-submit">开始分析</button>
             </form>
 
@@ -145,6 +157,52 @@
                     <h4>专家点评</h4>
                     <div id="comments-list"></div>
                 </div>
+
+                <section id="ai-report" class="ai-report hidden">
+                    <div class="ai-report-heading">
+                        <div>
+                            <span class="ai-label">DUT AI COACH</span>
+                            <h4>AI 私人训练报告</h4>
+                        </div>
+                        <span id="ai-model-badge" class="ai-model-badge"></span>
+                    </div>
+                    <article id="ai-generated-template" class="ai-generated-template">
+                        <div class="ai-template-topline">
+                            <span>AI GENERATED ARCHETYPE</span>
+                            <strong id="ai-template-position"></strong>
+                        </div>
+                        <h3 id="ai-template-name"></h3>
+                        <p id="ai-template-nickname" class="ai-template-nickname"></p>
+                        <p id="ai-template-archetype" class="ai-template-archetype"></p>
+                        <div id="ai-template-styles" class="ai-template-tags"></div>
+                        <p id="ai-template-description" class="ai-template-description"></p>
+                        <div class="ai-template-section">
+                            <strong>招牌动作</strong>
+                            <div id="ai-template-moves" class="ai-template-tags"></div>
+                        </div>
+                        <div class="ai-template-path">
+                            <strong>成长路线</strong>
+                            <p id="ai-template-path"></p>
+                        </div>
+                    </article>
+                    <p id="ai-summary" class="ai-summary"></p>
+                    <div class="ai-insight-grid">
+                        <div class="ai-insight-card strength">
+                            <h5>💪 你的优势</h5>
+                            <ul id="ai-strengths"></ul>
+                        </div>
+                        <div class="ai-insight-card improvement">
+                            <h5>🎯 提升方向</h5>
+                            <ul id="ai-improvements"></ul>
+                        </div>
+                    </div>
+                    <div class="ai-training">
+                        <h5>本周训练计划</h5>
+                        <div id="ai-training-plan" class="ai-training-plan"></div>
+                    </div>
+                    <p id="ai-encouragement" class="ai-encouragement"></p>
+                </section>
+                <div id="ai-unavailable" class="ai-unavailable hidden"></div>
 
                 <button id="retry-btn" class="btn-retry">重新分析</button>
             </div>
@@ -207,6 +265,135 @@
         </div>
     </div>
 
+    <div id="rules-page" class="page hidden">
+        <section class="community-container">
+            <div class="community-hero rules-hero">
+                <span class="community-kicker">PLAY FAIR · PLAY TOGETHER</span>
+                <h2>🏀 球场规则介绍</h2>
+                <p>先把规则说清楚，再痛快打一场。正式比赛以当场裁判为准，球友局建议开场前统一口径。</p>
+            </div>
+
+            <div class="rule-highlight">
+                <div>
+                    <span class="rule-highlight-number">01</span>
+                    <strong>尊重优先</strong>
+                    <p>尊重队友、对手和裁判。发生争议先停球沟通，不升级冲突。</p>
+                </div>
+                <div>
+                    <span class="rule-highlight-number">02</span>
+                    <strong>安全第一</strong>
+                    <p>不垫脚、不拉拽空中球员，身体不适及时示意下场。</p>
+                </div>
+                <div>
+                    <span class="rule-highlight-number">03</span>
+                    <strong>赛前约定</strong>
+                    <p>先确认比分、胜负条件、犯规处理和球权规则。</p>
+                </div>
+            </div>
+
+            <div class="rules-grid">
+                <article class="rule-card">
+                    <div class="rule-icon">⏱️</div>
+                    <h3>比赛时间</h3>
+                    <p>正式篮球通常分四节进行。球友半场局可采用先得 11 分或 21 分获胜，开场前约定是否需要领先 2 分。</p>
+                </article>
+                <article class="rule-card">
+                    <div class="rule-icon">🎯</div>
+                    <h3>得分方式</h3>
+                    <p>正式全场比赛三分线外得 3 分、线内得 2 分、罚球得 1 分。半场局常用线外 2 分、线内 1 分。</p>
+                </article>
+                <article class="rule-card">
+                    <div class="rule-icon">👣</div>
+                    <h3>走步与二次运球</h3>
+                    <p>持球移动必须合法运球；停球后不能再次运球。接球后的中枢脚移动要符合规则。</p>
+                </article>
+                <article class="rule-card">
+                    <div class="rule-icon">🤝</div>
+                    <h3>犯规</h3>
+                    <p>非法推、拉、打手或阻挡属于犯规。球友局通常犯规后重新发球，投篮犯规处理需赛前约定。</p>
+                </article>
+                <article class="rule-card">
+                    <div class="rule-icon">🔄</div>
+                    <h3>交换球权</h3>
+                    <p>半场比赛进球后通常交换球权；防守方抢到篮板后应把球带出三分线，再组织进攻。</p>
+                </article>
+                <article class="rule-card">
+                    <div class="rule-icon">🛡️</div>
+                    <h3>文明与安全</h3>
+                    <p>禁止危险动作和侮辱性言语。保护落地空间，主动承认明显犯规，让每个人都能开心回家。</p>
+                </article>
+            </div>
+
+            <aside class="pickup-note">
+                <span>球友局推荐约定</span>
+                <p>半场 3v3 · 线外 2 分 / 线内 1 分 · 先到 21 分 · 犯规重新发球 · 防守篮板必须出线。</p>
+            </aside>
+        </section>
+    </div>
+
+    <div id="gallery-page" class="page hidden">
+        <section class="community-container">
+            <div class="community-hero gallery-hero">
+                <span class="community-kicker">OUR GAMES · OUR MEMORIES</span>
+                <h2>📸 球场回忆图库</h2>
+                <p>比分会忘，照片不会。把每次一起打球的瞬间留在这里。</p>
+                <button id="gallery-upload-toggle" class="gallery-primary-btn">＋ 上传这次回忆</button>
+            </div>
+
+            <form id="gallery-upload-form" class="gallery-upload-form hidden">
+                <div class="gallery-form-heading">
+                    <div>
+                        <h3>记录一场球</h3>
+                        <p>支持 JPG、PNG、GIF、WebP，单张不超过 5MB。</p>
+                    </div>
+                    <button type="button" id="gallery-form-close" class="gallery-close-btn" aria-label="关闭">×</button>
+                </div>
+                <div class="form-group">
+                    <label for="gallery-title">标题 <span class="required">*</span></label>
+                    <input id="gallery-title" name="title" type="text" maxlength="60" placeholder="例如：周六晚上的绝杀局" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="gallery-date">打球日期</label>
+                        <input id="gallery-date" name="gameDate" type="date">
+                    </div>
+                    <div class="form-group">
+                        <label for="gallery-location">地点</label>
+                        <input id="gallery-location" name="location" type="text" maxlength="80" placeholder="例如：滨江篮球公园">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="gallery-description">纪念文字</label>
+                    <textarea id="gallery-description" name="description" maxlength="500" rows="4" placeholder="写下这场球最想记住的事情……"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="gallery-file">照片 <span class="required">*</span></label>
+                    <label class="gallery-file-picker" for="gallery-file">
+                        <input id="gallery-file" name="file" type="file" accept="image/jpeg,image/png,image/gif,image/webp" required>
+                        <span id="gallery-file-label">点击选择照片</span>
+                    </label>
+                    <img id="gallery-preview" class="gallery-preview hidden" alt="待上传照片预览">
+                </div>
+                <div id="gallery-form-message" class="gallery-form-message hidden"></div>
+                <button id="gallery-submit" type="submit" class="btn-submit">保存到回忆图库</button>
+            </form>
+
+            <div class="gallery-toolbar">
+                <div>
+                    <h3>我们的球场时刻</h3>
+                    <p id="gallery-count">正在加载照片……</p>
+                </div>
+                <button id="gallery-refresh" class="gallery-secondary-btn">刷新</button>
+            </div>
+            <div id="gallery-grid" class="memory-grid"></div>
+            <div id="gallery-empty" class="gallery-empty hidden">
+                <span>📷</span>
+                <h3>第一张回忆，等你上传</h3>
+                <p>下一次打完球，别忘了拍张合照。</p>
+            </div>
+        </section>
+    </div>
+
     <div id="user-detail-page" class="page hidden">
         <div class="user-detail-container">
             <button id="back-to-rankings" class="btn-back">← 返回排行榜</button>
@@ -261,6 +448,18 @@
 
                 <h3>💬 专家点评</h3>
                 <div class="user-comments" id="user-comments"></div>
+
+                <div id="user-ai-template" class="user-ai-template hidden">
+                    <h3>✨ AI 专属球员模板</h3>
+                    <div class="matched-star-card ai-history-template">
+                        <div class="star-avatar">⚡</div>
+                        <div class="star-info">
+                            <div class="star-name" id="user-ai-template-name"></div>
+                            <div class="star-nickname" id="user-ai-template-nickname"></div>
+                            <div class="star-desc" id="user-ai-template-desc"></div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -331,6 +530,7 @@
                                 <th>球员</th>
                                 <th>类型</th>
                                 <th>上传者</th>
+                                <th>状态</th>
                                 <th>时间</th>
                                 <th>操作</th>
                             </tr>
@@ -391,6 +591,10 @@
                             <span id="detail-weight" class="meta-value"></span>
                         </div>
                     </div>
+                    <div id="detail-profile-summary-wrap" class="detail-honors hidden">
+                        <span class="honors-label">📖 球星介绍</span>
+                        <p id="detail-profile-summary" class="honors-text"></p>
+                    </div>
                     <div class="detail-honors">
                         <span class="honors-label">🏆 荣誉</span>
                         <p id="detail-honors" class="honors-text"></p>
@@ -449,7 +653,7 @@
                 </div>
                 <div class="form-group">
                     <label>密码</label>
-                    <input type="password" id="reg-password" placeholder="至少4个字符" required>
+                    <input type="password" id="reg-password" placeholder="至少8个字符" minlength="8" required>
                 </div>
                 <button type="submit" class="btn-submit">注册</button>
                 <p class="auth-switch">
@@ -460,6 +664,7 @@
         </div>
     </div>
 
+    <script src="js/cloud.js"></script>
     <script src="js/main.js"></script>
 </body>
 </html>

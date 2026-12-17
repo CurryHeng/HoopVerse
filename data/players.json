@@ -475,8 +475,25 @@
     "height": "6'6\" (198 cm)",
     "weight": "212 lbs (96 kg)",
     "honors": "1x MVP, 5x NBA Champion, 2x Finals MVP, 18x All-Star, Hall of Fame",
-    "profileImage": "images/kobe_bryant_profile.jpg",
+    "profileImage": "images/kobe_bryant_profile.webp",
     "actionGif": "gifs/kobe_bryant_action.jpg",
     "actionDescription": "黑曼巴后仰跳投，永恒的洛杉矶传奇"
+  },
+  {
+    "id": 33,
+    "name": "Green",
+    "nameCn": "追梦格林",
+    "nickname": "",
+    "team": "金州勇士",
+    "teamAbbr": "",
+    "position": "",
+    "height": "",
+    "weight": "",
+    "honors": "",
+    "actionDescription": "勇士战术的发起者，198一座山",
+    "profileSummary": "金州勇士队球员，以战术发起和防守影响力著称。",
+    "profileImage": "images/green_profile.svg",
+    "actionGif": "gifs/green_action.svg",
+    "visualSource": "ai-placeholder"
   }
 ]

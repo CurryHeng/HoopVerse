@@ -4,9 +4,9 @@ let selectedTeam = '全部';
 let searchQuery = '';
 let debounceTimer = null;
 
-// 本地开发直接走同域（Flask 托管前端），部署后指向 PythonAnywhere
-const IS_LOCAL = !window.location.hostname || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-const API_BASE = IS_LOCAL ? '' : 'https://CurryHeng.pythonanywhere.com';
+// 前后端同域部署（Flask 同时托管页面和 /api），一律走相对路径。
+// 如需拆分部署，可在页面中先定义 window.API_BASE 覆盖。
+const API_BASE = window.API_BASE || '';
 
 async function apiFetch(path, options = {}) {
     const headers = { ...getAuthHeaders(), ...options.headers };
@@ -18,6 +18,8 @@ const homePage = document.getElementById('home-page');
 const detailPage = document.getElementById('detail-page');
 const talentPage = document.getElementById('talent-page');
 const rankingsPage = document.getElementById('rankings-page');
+const rulesPage = document.getElementById('rules-page');
+const galleryPage = document.getElementById('gallery-page');
 const adminPage = document.getElementById('admin-page');
 const searchInput = document.getElementById('search-input');
 const teamTagsContainer = document.getElementById('team-tags');
@@ -36,7 +38,7 @@ const rankingsList = document.getElementById('rankings-list');
 let currentUser = null;
 const TOKEN_KEY = 'basketball_auth_token';
 
-function getToken() { return localStorage.getItem(TOKEN_KEY); }
+function getToken() { return window.BALL_READ_ONLY ? null : localStorage.getItem(TOKEN_KEY); }
 function setToken(t) { localStorage.setItem(TOKEN_KEY, t); }
 function clearToken() { localStorage.removeItem(TOKEN_KEY); }
 
@@ -83,6 +85,7 @@ function updateAuthUI() {
 
 // ── 登录弹窗 ──
 function openAuth() {
+    if (window.BALL_READ_ONLY) return alert('当前为只读浏览，请使用 HTTPS 安全连接登录。');
     document.getElementById('auth-modal').classList.remove('hidden');
     document.getElementById('auth-error').classList.add('hidden');
     document.getElementById('reg-error').classList.add('hidden');
@@ -196,14 +199,14 @@ async function loadAdminUsers() {
         tbody.innerHTML = data.users.map(u => `
             <tr>
                 <td>${u.id}</td>
-                <td><strong>${u.username}</strong></td>
-                <td>${u.email || '-'}</td>
+                <td><strong>${escapeHTML(u.username)}</strong></td>
+                <td>${escapeHTML(u.email || '-')}</td>
                 <td><span class="admin-badge ${u.is_admin ? 'admin-badge-yes' : 'admin-badge-no'}">${u.is_admin ? '是' : '否'}</span></td>
                 <td>${u.analyze_count}</td>
                 <td>${u.created_at}</td>
                 <td>
                     ${!u.is_admin ? `<button class="btn-admin-primary" onclick="setAdmin(${u.id})">设为管理员</button>` : ''}
-                    <button class="btn-admin-danger" onclick="deleteUser(${u.id}, '${u.username}')">删除</button>
+                    <button class="btn-admin-danger" data-name="${escapeHTML(u.username)}" onclick="deleteUser(${u.id}, this.dataset.name)">删除</button>
                 </td>
             </tr>
         `).join('');
@@ -223,8 +226,8 @@ async function loadAdminAnalyzes() {
         tbody.innerHTML = data.analyzes.map(a => `
             <tr>
                 <td>${a.id}</td>
-                <td>${a.username || '游客'}</td>
-                <td>${a.matchedStar || '-'}</td>
+                <td>${escapeHTML(a.username || '游客')}</td>
+                <td>${escapeHTML(a.matchedStar || '-')}</td>
                 <td>${a.totalScore}</td>
                 <td>${a.createdAt}</td>
                 <td><button class="btn-admin-danger" onclick="deleteAnalyze(${a.id})">删除</button></td>
@@ -235,24 +238,25 @@ async function loadAdminAnalyzes() {
 
 async function loadAdminUploads() {
     const tbody = document.getElementById('admin-uploads-tbody');
-    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center">加载中...</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center">加载中...</td></tr>';
     try {
         const data = await apiFetch('/api/admin/uploads');
-        if (!data.success) { tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#ff4444">加载失败</td></tr>'; return; }
+        if (!data.success) { tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#ff4444">加载失败</td></tr>'; return; }
         if (data.uploads.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-muted)">暂无上传图片</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text-muted)">暂无上传图片</td></tr>';
             return;
         }
         tbody.innerHTML = data.uploads.map(u => `
             <tr>
                 <td>${u.id}</td>
-                <td><img src="${API_BASE}${u.file_path}" style="width:60px;height:60px;object-fit:cover;border-radius:4px;" onerror="this.style.display='none'"></td>
-                <td>${u.player_name}</td>
+                <td><img src="${escapeHTML(mediaSrc(u.file_path))}" style="width:60px;height:60px;object-fit:cover;border-radius:4px;" onerror="this.style.display='none'"></td>
+                <td>${escapeHTML(u.player_name)}</td>
                 <td>${u.image_type === 'profile' ? '头像' : '动作图'}</td>
-                <td>${u.uploaded_by_name || '游客'}</td>
+                <td>${escapeHTML(u.uploaded_by_name || '游客')}</td>
+                <td><span class="admin-badge ${u.status === 'approved' ? 'admin-badge-yes' : 'admin-badge-pending'}">${u.status === 'approved' ? '已采用' : '待审核'}</span></td>
                 <td>${u.created_at}</td>
                 <td>
-                    <button class="btn-admin-primary" onclick="approveUpload(${u.id})">采用</button>
+                    ${u.status !== 'approved' ? `<button class="btn-admin-primary" onclick="approveUpload(${u.id})">采用</button>` : ''}
                     <button class="btn-admin-danger" onclick="deleteUpload(${u.id})">删除</button>
                 </td>
             </tr>
@@ -298,11 +302,11 @@ async function loadAdminSubmissions() {
         tbody.innerHTML = data.submissions.map(s => `
             <tr>
                 <td>${s.id}</td>
-                <td><strong>${s.name}</strong></td>
-                <td>${s.name_cn || '-'}</td>
-                <td>${s.team || '-'}</td>
-                <td>${s.position || '-'}</td>
-                <td>${s.submitted_by_name || '未知'}</td>
+                <td><strong>${escapeHTML(s.name)}</strong></td>
+                <td>${escapeHTML(s.name_cn || '-')}</td>
+                <td>${escapeHTML(s.team || '-')}</td>
+                <td>${escapeHTML(s.position || '-')}</td>
+                <td>${escapeHTML(s.submitted_by_name || '未知')}</td>
                 <td><span class="admin-badge ${statusClass[s.status] || 'admin-badge-pending'}">${statusMap[s.status] || s.status}</span></td>
                 <td>${s.created_at}</td>
                 <td>
@@ -401,14 +405,33 @@ navBtns.forEach(btn => {
         switchPage(page);
         navBtns.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
+        const nextHash = `#${page}`;
+        if (window.location.hash !== nextHash) {
+            window.history.replaceState(null, '', nextHash);
+        }
     });
 });
+
+function navigateFromHash() {
+    const requestedPage = window.location.hash.slice(1) || 'home';
+    const allowedPages = new Set(['home', 'talent', 'rankings', 'rules', 'gallery', 'admin']);
+    const page = allowedPages.has(requestedPage) ? requestedPage : 'home';
+    if (page === 'admin' && (!currentUser || !currentUser.isAdmin)) {
+        document.querySelector('.nav-btn[data-page="home"]').click();
+        if (!currentUser) openAuth();
+        return;
+    }
+    const button = document.querySelector(`.nav-btn[data-page="${page}"]`);
+    if (button) button.click();
+}
 
 function switchPage(page) {
     homePage.classList.add('hidden');
     detailPage.classList.add('hidden');
     talentPage.classList.add('hidden');
     rankingsPage.classList.add('hidden');
+    rulesPage.classList.add('hidden');
+    galleryPage.classList.add('hidden');
     if (adminPage) adminPage.classList.add('hidden');
 
     if (page === 'home') {
@@ -427,10 +450,183 @@ function switchPage(page) {
             document.getElementById('lineup-view').classList.add('hidden');
             loadRankings();
         }
+    } else if (page === 'rules') {
+        rulesPage.classList.remove('hidden');
+    } else if (page === 'gallery') {
+        galleryPage.classList.remove('hidden');
+        loadGallery();
     } else if (page === 'admin') {
         adminPage.classList.remove('hidden');
         loadAdminData();
     }
+}
+
+// ── 球场回忆图库 ────────────────────────────────────
+
+function formatGalleryDate(value) {
+    if (!value) return '';
+    const parts = value.split('-');
+    return parts.length === 3 ? `${parts[0]}年${Number(parts[1])}月${Number(parts[2])}日` : value;
+}
+
+function createMemoryCard(photo) {
+    const card = document.createElement('article');
+    card.className = 'memory-card';
+
+    const image = document.createElement('img');
+    image.className = 'memory-card-image';
+    image.src = mediaSrc(photo.file_path);
+    image.alt = photo.title;
+    image.loading = 'lazy';
+
+    const body = document.createElement('div');
+    body.className = 'memory-card-body';
+
+    const meta = document.createElement('div');
+    meta.className = 'memory-card-meta';
+    if (photo.game_date) {
+        const dateText = document.createElement('span');
+        dateText.textContent = `📅 ${formatGalleryDate(photo.game_date)}`;
+        meta.appendChild(dateText);
+    }
+    if (photo.location) {
+        const locationText = document.createElement('span');
+        locationText.textContent = `📍 ${photo.location}`;
+        meta.appendChild(locationText);
+    }
+
+    const title = document.createElement('h3');
+    title.textContent = photo.title;
+    body.append(meta, title);
+
+    if (photo.description) {
+        const description = document.createElement('p');
+        description.className = 'memory-description';
+        description.textContent = photo.description;
+        body.appendChild(description);
+    }
+
+    const author = document.createElement('div');
+    author.className = 'memory-author';
+    author.textContent = `由 ${photo.uploaded_by_name} 留下`;
+    body.appendChild(author);
+    card.append(image, body);
+    return card;
+}
+
+async function loadGallery() {
+    const grid = document.getElementById('gallery-grid');
+    const count = document.getElementById('gallery-count');
+    const empty = document.getElementById('gallery-empty');
+    count.textContent = '正在加载照片……';
+
+    try {
+        const response = await fetch(`${API_BASE}/api/gallery`);
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+            throw new Error(result.error || '图库加载失败');
+        }
+
+        grid.replaceChildren();
+        result.photos.forEach(photo => grid.appendChild(createMemoryCard(photo)));
+        count.textContent = `共 ${result.photos.length} 张回忆`;
+        empty.classList.toggle('hidden', result.photos.length !== 0);
+    } catch (error) {
+        grid.replaceChildren();
+        empty.classList.add('hidden');
+        count.textContent = error.message || '图库加载失败，请稍后重试';
+    }
+}
+
+function setGalleryMessage(text, type) {
+    const message = document.getElementById('gallery-form-message');
+    message.textContent = text;
+    message.className = `gallery-form-message ${type}`;
+}
+
+function closeGalleryForm() {
+    document.getElementById('gallery-upload-form').classList.add('hidden');
+    document.getElementById('gallery-form-message').className = 'gallery-form-message hidden';
+}
+
+function setupGallery() {
+    const toggle = document.getElementById('gallery-upload-toggle');
+    const form = document.getElementById('gallery-upload-form');
+    const fileInput = document.getElementById('gallery-file');
+    const fileLabel = document.getElementById('gallery-file-label');
+    const preview = document.getElementById('gallery-preview');
+    const dateInput = document.getElementById('gallery-date');
+
+    dateInput.max = new Date().toISOString().slice(0, 10);
+
+    toggle.addEventListener('click', () => {
+        if (!currentUser) {
+            openAuth();
+            return;
+        }
+        form.classList.toggle('hidden');
+        if (!form.classList.contains('hidden')) {
+            document.getElementById('gallery-title').focus();
+        }
+    });
+
+    document.getElementById('gallery-form-close').addEventListener('click', closeGalleryForm);
+    document.getElementById('gallery-refresh').addEventListener('click', loadGallery);
+
+    fileInput.addEventListener('change', () => {
+        const file = fileInput.files[0];
+        preview.classList.add('hidden');
+        if (!file) {
+            fileLabel.textContent = '点击选择照片';
+            return;
+        }
+        if (!file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) {
+            fileInput.value = '';
+            fileLabel.textContent = '点击选择照片';
+            setGalleryMessage('请选择不超过 5MB 的图片文件', 'error');
+            return;
+        }
+        fileLabel.textContent = `${file.name} · ${(file.size / 1024 / 1024).toFixed(1)} MB`;
+        preview.src = URL.createObjectURL(file);
+        preview.classList.remove('hidden');
+    });
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (!currentUser) {
+            openAuth();
+            return;
+        }
+
+        const submit = document.getElementById('gallery-submit');
+        const formData = new FormData(form);
+        submit.disabled = true;
+        submit.textContent = '正在保存……';
+
+        try {
+            const response = await fetch(`${API_BASE}/api/gallery`, {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${getToken()}` },
+                body: formData
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) {
+                throw new Error(result.error || '上传失败');
+            }
+
+            setGalleryMessage('上传成功，这一刻已经收藏好了。', 'success');
+            form.reset();
+            preview.removeAttribute('src');
+            preview.classList.add('hidden');
+            fileLabel.textContent = '点击选择照片';
+            await loadGallery();
+        } catch (error) {
+            setGalleryMessage(error.message || '上传失败，请稍后再试', 'error');
+        } finally {
+            submit.disabled = false;
+            submit.textContent = '保存到回忆图库';
+        }
+    });
 }
 
 async function loadPlayers() {
@@ -439,18 +635,18 @@ async function loadPlayers() {
         if (!response.ok) throw new Error('无法加载数据');
         const result = await response.json();
         if (!result.success) throw new Error('数据加载失败');
-        // 图片路径补上 API_BASE 前缀，确保从后端服务器加载（部署环境下 GitHub Pages 上无图片文件）
+        // 静态素材跟随页面，投稿图片保留云存储签名地址。
         players = result.data.map(p => ({
             ...p,
-            profileImage: p.profileImage ? `${API_BASE}/${p.profileImage}` : p.profileImage,
-            actionGif: p.actionGif ? `${API_BASE}/${p.actionGif}` : p.actionGif
+            profileImage: mediaSrc(p.profileImage),
+            actionGif: mediaSrc(p.actionGif)
         }));
         filteredPlayers = [...players];
         renderTeamTags();
         renderCards();
     } catch (error) {
         console.error('加载数据失败:', error);
-        resultCount.textContent = '数据加载失败，请使用本地服务器运行';
+        resultCount.textContent = '球星资料暂时无法加载，请稍后重试';
     }
 }
 
@@ -458,8 +654,8 @@ function renderTeamTags() {
     const teams = ['全部', ...new Set(players.map(p => p.teamAbbr))];
     
     teamTagsContainer.innerHTML = teams.map(team => `
-        <button class="team-tag ${team === selectedTeam ? 'active' : ''}" data-team="${team}">
-            ${team}
+        <button class="team-tag ${team === selectedTeam ? 'active' : ''}" data-team="${escapeHTML(team)}">
+            ${escapeHTML(team)}
         </button>
     `).join('');
     
@@ -526,17 +722,17 @@ function renderCards() {
             <div class="card-image-wrapper">
                 <div class="card-loading" id="loading-${player.id}">加载中...</div>
                 <img class="card-image" 
-                     src="${player.profileImage}" 
-                     alt="${player.name}"
+                     src="${escapeHTML(player.profileImage)}"
+                     alt="${escapeHTML(player.name)}"
                      onload="this.previousElementSibling.style.display='none'"
                      onerror="this.previousElementSibling.textContent='图片未找到'">
             </div>
             <div class="card-content">
-                <h3 class="card-name">${player.name}</h3>
-                ${player.nickname ? `<div class="card-nickname">"${player.nickname}"</div>` : ''}
+                <h3 class="card-name">${escapeHTML(player.name)}</h3>
+                ${player.nickname ? `<div class="card-nickname">"${escapeHTML(player.nickname)}"</div>` : ''}
                 <div class="card-team">
-                    <span class="team-abbr">${player.teamAbbr}</span>
-                    ${player.team}
+                    <span class="team-abbr">${escapeHTML(player.teamAbbr)}</span>
+                    ${escapeHTML(player.team)}
                 </div>
             </div>
         </article>
@@ -570,7 +766,7 @@ function showDetail(player) {
     detailImage.onerror = () => detailImageLoading.textContent = '图片未找到';
     
     // 检测是否是真实 GIF，静态图则应用 Ken Burns 动画
-    const isRealGif = player.actionGif.endsWith('.gif');
+    const isRealGif = player.actionGif.split('?', 1)[0].endsWith('.gif');
     detailGif.classList.toggle('action-still', !isRealGif);
 
     detailGif.src = player.actionGif;
@@ -586,6 +782,9 @@ function showDetail(player) {
     document.getElementById('detail-weight').textContent = player.weight;
     document.getElementById('detail-honors').textContent = player.honors;
     document.getElementById('detail-action-desc').textContent = player.actionDescription;
+    const summaryWrap = document.getElementById('detail-profile-summary-wrap');
+    document.getElementById('detail-profile-summary').textContent = player.profileSummary || '';
+    summaryWrap.classList.toggle('hidden', !player.profileSummary);
 }
 
 function showHome() {
@@ -620,7 +819,8 @@ talentForm.addEventListener('submit', async (e) => {
         verticalJump: formData.get('verticalJump') ? parseFloat(formData.get('verticalJump')) : 65,
         runningJump: formData.get('runningJump') ? parseFloat(formData.get('runningJump')) : 80,
         position: formData.get('position') || null,
-        playStyle: formData.getAll('playStyle')
+        playStyle: formData.getAll('playStyle'),
+        useAI: formData.get('useAI') === 'on'
     };
     
     try {
@@ -639,7 +839,7 @@ talentForm.addEventListener('submit', async (e) => {
         }
     } catch (error) {
         console.error('请求失败:', error);
-        alert('无法连接后端服务，请确保Flask服务器正在运行 (python app.py)');
+        alert('无法连接分析服务，请稍后重试');
     }
 });
 
@@ -674,10 +874,88 @@ function showTalentResult(result) {
     const comments = result.comments || {};
     const commentsList = document.getElementById('comments-list');
     commentsList.innerHTML = Object.entries(comments).map(([key, text]) => `
-        <div class="comment-item">${text}</div>
+        <div class="comment-item">${escapeHTML(text)}</div>
     `).join('');
+
+    renderAIReport(result.aiReport, result.aiStatus);
     
     talentResult.scrollIntoView({ behavior: 'smooth' });
+}
+
+function fillTextList(elementId, items) {
+    const list = document.getElementById(elementId);
+    list.replaceChildren();
+    (items || []).forEach(item => {
+        const li = document.createElement('li');
+        li.textContent = item;
+        list.appendChild(li);
+    });
+}
+
+function fillTemplateTags(elementId, items) {
+    const container = document.getElementById(elementId);
+    container.replaceChildren();
+    (items || []).forEach(item => {
+        const tag = document.createElement('span');
+        tag.className = 'ai-template-tag';
+        tag.textContent = item;
+        container.appendChild(tag);
+    });
+}
+
+function renderAIReport(report, status) {
+    const reportElement = document.getElementById('ai-report');
+    const unavailable = document.getElementById('ai-unavailable');
+
+    if (!report) {
+        reportElement.classList.add('hidden');
+        unavailable.textContent = status?.message || '本次没有生成 AI 报告';
+        unavailable.classList.remove('hidden');
+        return;
+    }
+
+    unavailable.classList.add('hidden');
+    reportElement.classList.remove('hidden');
+    document.getElementById('ai-model-badge').textContent = report.model || 'AI Coach';
+    document.getElementById('ai-summary').textContent = report.summary || '';
+    document.getElementById('ai-encouragement').textContent = report.encouragement || '';
+    fillTextList('ai-strengths', report.strengths);
+    fillTextList('ai-improvements', report.improvements);
+
+    const template = report.generatedTemplate || {};
+    const templateElement = document.getElementById('ai-generated-template');
+    if (template.name) {
+        templateElement.classList.remove('hidden');
+        document.getElementById('ai-template-position').textContent = template.position || '';
+        document.getElementById('ai-template-name').textContent = template.name;
+        document.getElementById('ai-template-nickname').textContent =
+            template.nickname ? `「${template.nickname}」` : '';
+        document.getElementById('ai-template-archetype').textContent = template.archetype || '';
+        document.getElementById('ai-template-description').textContent = template.description || '';
+        document.getElementById('ai-template-path').textContent = template.developmentPath || '';
+        fillTemplateTags('ai-template-styles', template.playStyle);
+        fillTemplateTags('ai-template-moves', template.signatureMoves);
+    } else {
+        templateElement.classList.add('hidden');
+    }
+
+    const plan = document.getElementById('ai-training-plan');
+    plan.replaceChildren();
+    (report.trainingPlan || []).forEach(item => {
+        const card = document.createElement('article');
+        card.className = 'ai-training-item';
+
+        const title = document.createElement('strong');
+        title.textContent = item.title;
+        const frequency = document.createElement('span');
+        frequency.className = 'ai-training-frequency';
+        frequency.textContent = item.frequency;
+        const detail = document.createElement('p');
+        detail.textContent = item.detail;
+
+        card.append(title, frequency, detail);
+        plan.appendChild(card);
+    });
 }
 
 document.getElementById('retry-btn').addEventListener('click', () => {
@@ -724,7 +1002,7 @@ async function loadLineup() {
             if (!el) return;
             el.innerHTML = `
                 <div class="court-player-icon">⭐</div>
-                <div class="court-player-name">${item.nickname}</div>
+                <div class="court-player-name">${escapeHTML(item.nickname)}</div>
                 <div class="court-player-score">${item.totalScore} 分 · ${posNames[item.position] || item.position}</div>
             `;
             el.onclick = () => {
@@ -742,8 +1020,8 @@ function renderRankings(rankings) {
         <div class="rank-item" data-user-id="${item.userId}">
             <div class="rank-number">${item.rank}</div>
             <div class="rank-info">
-                <div class="rank-name">${item.nickname}</div>
-                <div class="rank-meta">${item.height}cm | ${item.weight}kg | ${item.position || '未知位置'}</div>
+                <div class="rank-name">${escapeHTML(item.nickname)}</div>
+                <div class="rank-meta">${item.height}cm | ${item.weight}kg | ${escapeHTML(item.position || '未知位置')}</div>
             </div>
             <div class="rank-score">${item.totalScore}</div>
         </div>
@@ -813,8 +1091,21 @@ function showUserDetail(data) {
         const comments = talent.comments || {};
         const commentsEl = document.getElementById('user-comments');
         commentsEl.innerHTML = Object.entries(comments).map(([key, text]) => `
-            <div class="comment-item">${text}</div>
+            <div class="comment-item">${escapeHTML(text)}</div>
         `).join('');
+
+        const savedTemplate = talent.aiReport?.generatedTemplate;
+        const templateSection = document.getElementById('user-ai-template');
+        if (savedTemplate?.name) {
+            templateSection.classList.remove('hidden');
+            document.getElementById('user-ai-template-name').textContent = savedTemplate.name;
+            document.getElementById('user-ai-template-nickname').textContent =
+                [savedTemplate.nickname, savedTemplate.position].filter(Boolean).join(' · ');
+            document.getElementById('user-ai-template-desc').textContent =
+                savedTemplate.description || savedTemplate.archetype || '';
+        } else {
+            templateSection.classList.add('hidden');
+        }
     }
 }
 
@@ -845,14 +1136,16 @@ function init() {
     searchInput.addEventListener('input', debouncedFilter);
     clearFiltersBtn.addEventListener('click', clearFilters);
     backBtn.addEventListener('click', showHome);
+    setupGallery();
 
     loadPlayers();
     checkAuth().then(() => {
-        // 未登录时自动弹出登录框
-        if (!currentUser) {
+        navigateFromHash();
+        if (!currentUser && !window.BALL_READ_ONLY) {
             openAuth();
         }
     });
 }
 
+window.addEventListener('hashchange', navigateFromHash);
 document.addEventListener('DOMContentLoaded', init);

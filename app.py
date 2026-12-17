@@ -12,10 +12,32 @@ import re
 import time
 import json
 import shutil
+import uuid
+from datetime import date
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def load_local_env():
+    """加载项目根目录 .env；不覆盖终端或部署平台已经设置的变量。"""
+    env_path = os.path.join(ROOT_DIR, '.env')
+    if not os.path.exists(env_path):
+        return
+    with open(env_path, 'r', encoding='utf-8') as env_file:
+        for raw_line in env_file:
+            line = raw_line.strip()
+            if not line or line.startswith('#') or '=' not in line:
+                continue
+            key, value = line.split('=', 1)
+            key = key.strip()
+            value = value.strip().strip('"').strip("'")
+            if key:
+                os.environ.setdefault(key, value)
+
+
+load_local_env()
 
 import backend.database as db
 from backend.database import (
@@ -41,13 +63,24 @@ from backend.database import (
     get_player_images,
     get_all_uploads,
     delete_upload_by_id,
+    mark_image_upload_approved,
+    save_game_photo,
+    get_game_photos,
     save_player_submission,
     get_all_submissions,
+    get_player_submission,
     approve_player_submission,
     reject_player_submission,
     delete_player_submission,
 )
 from backend.talent_analyzer import analyze_talent
+from backend.ai_analyzer import (
+    AIAnalyzerError,
+    generate_ai_report,
+    generate_player_metadata,
+    is_ai_configured,
+)
+from backend.player_visuals import create_player_visuals
 
 app = Flask(__name__)
 
@@ -63,10 +96,48 @@ CORS(app, resources={
 UPLOAD_FOLDER = os.path.join(ROOT_DIR, 'uploads')
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
 MAX_CONTENT_LENGTH = 5 * 1024 * 1024  # 5MB
+app.config['MAX_CONTENT_LENGTH'] = MAX_CONTENT_LENGTH
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
+
+def detect_image_extension(file_storage):
+    """按文件头识别常见图片，防止只伪造扩展名的文件进入图库。"""
+    header = file_storage.stream.read(16)
+    file_storage.stream.seek(0)
+    if header.startswith(b'\xff\xd8\xff'):
+        return 'jpg'
+    if header.startswith(b'\x89PNG\r\n\x1a\n'):
+        return 'png'
+    if header.startswith((b'GIF87a', b'GIF89a')):
+        return 'gif'
+    if header.startswith(b'RIFF') and header[8:12] == b'WEBP':
+        return 'webp'
+    return None
+
+
+def get_json_object():
+    """读取 JSON 对象；无效 JSON、数组等输入统一按空请求处理。"""
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else None
+
+
+def parse_number(data, field, label, minimum, maximum, required=False, default=None):
+    """解析并校验体测数值，避免字符串、NaN 和不合理数据进入评分逻辑。"""
+    value = data.get(field)
+    if value in (None, ''):
+        if required:
+            raise ValueError(f'缺少必填字段: {field}')
+        return default
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f'{label}必须是数字') from None
+    if not minimum <= value <= maximum:
+        raise ValueError(f'{label}必须在 {minimum} 到 {maximum} 之间')
+    return value
 
 # WSGI 部署下自动初始化数据库（__main__ 分支只在 python app.py 时执行）
 init_db()
@@ -126,21 +197,59 @@ def analyze():
         return jsonify({'error': '请先登录后再进行天赋分析'}), 401
 
     try:
-        data = request.get_json()
+        data = get_json_object()
 
         if not data:
             return jsonify({'error': '请求数据为空'}), 400
 
-        required_fields = ['height', 'weight']
-        for field in required_fields:
-            if field not in data:
-                return jsonify({'error': f'缺少必填字段: {field}'}), 400
+        data['height'] = parse_number(data, 'height', '身高', 100, 260, required=True)
+        data['weight'] = parse_number(data, 'weight', '体重', 30, 250, required=True)
+        data['armSpan'] = parse_number(data, 'armSpan', '臂展', 100, 300)
+        data['verticalJump'] = parse_number(
+            data, 'verticalJump', '原地弹跳', 0, 150, default=65
+        )
+        data['runningJump'] = parse_number(
+            data, 'runningJump', '助跑弹跳', 0, 180, default=80
+        )
+        if data.get('position') not in (None, '', 'PG', 'SG', 'SF', 'PF', 'C'):
+            return jsonify({'error': '位置必须是 PG、SG、SF、PF 或 C'}), 400
+        if not isinstance(data.get('playStyle', []), (list, str)):
+            return jsonify({'error': '打法风格格式无效'}), 400
 
         data['authUserId'] = auth_user_id
         user_id = save_user_profile(data)
         
         result = analyze_talent(data)
-        
+
+        if data.get('useAI', True):
+            if is_ai_configured():
+                try:
+                    result['aiReport'] = generate_ai_report(data, result)
+                    result['aiStatus'] = {
+                        'available': True,
+                        'message': 'AI 个性化报告生成成功'
+                    }
+                except AIAnalyzerError as ai_error:
+                    app.logger.warning('AI 分析降级: %s', ai_error)
+                    result['aiReport'] = None
+                    result['aiStatus'] = {
+                        'available': False,
+                        'message': str(ai_error)
+                    }
+            else:
+                result['aiReport'] = None
+                result['aiStatus'] = {
+                    'available': False,
+                    'message': 'AI 服务尚未配置'
+                }
+        else:
+            result['aiReport'] = None
+            result['aiStatus'] = {
+                'available': False,
+                'message': '本次未启用 AI 解读'
+            }
+
+        # AI 报告与专属模板一并保存，排行榜详情中可以再次查看。
         save_talent_score(user_id, result)
         
         return jsonify({
@@ -149,8 +258,11 @@ def analyze():
             'result': result
         })
         
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 400
+    except Exception:
+        app.logger.exception('天赋分析失败')
+        return jsonify({'error': '服务器内部错误'}), 500
 
 @app.route('/api/rankings', methods=['GET'])
 def rankings():
@@ -159,7 +271,7 @@ def rankings():
     参数: limit - 返回条数，默认10
     """
     try:
-        limit = request.args.get('limit', 10, type=int)
+        limit = max(1, min(request.args.get('limit', 10, type=int) or 10, 100))
         data = get_rankings(limit)
         return jsonify({
             'success': True,
@@ -272,10 +384,14 @@ def image_upload():
         if not allowed_file(file.filename):
             return jsonify({'error': '不支持的文件格式，仅支持 jpg/png/gif/webp'}), 400
 
-        # 生成安全的文件名
-        ext = file.filename.rsplit('.', 1)[1].lower()
+        # 同时检查真实文件头，避免伪造扩展名。
+        ext = detect_image_extension(file)
+        if not ext:
+            return jsonify({'error': '文件不是有效的 jpg/png/gif/webp 图片'}), 400
+
+        # 生成不会碰撞的安全文件名
         safe_name = re.sub(r'[^\w一-鿿\-]', '_', player_name.lower().replace(' ', '_'))
-        filename = f"{safe_name}_{image_type}_{int(time.time())}.{ext}"
+        filename = f"{safe_name}_{image_type}_{uuid.uuid4().hex}.{ext}"
         filepath = os.path.join(UPLOAD_FOLDER, filename)
         file.save(filepath)
 
@@ -308,6 +424,71 @@ def get_images(player_name):
         return jsonify({'error': str(e)}), 500
 
 
+@app.route('/api/gallery', methods=['GET'])
+def gallery_list():
+    """公开浏览球友们上传的球局回忆。"""
+    try:
+        limit = max(1, min(request.args.get('limit', 60, type=int) or 60, 100))
+        return jsonify({'success': True, 'photos': get_game_photos(limit)})
+    except Exception:
+        app.logger.exception('加载回忆图库失败')
+        return jsonify({'error': '图库加载失败'}), 500
+
+
+@app.route('/api/gallery', methods=['POST', 'OPTIONS'])
+def gallery_upload():
+    """登录用户上传一张球局照片及日期、地点和纪念文字。"""
+    if request.method == 'OPTIONS':
+        return jsonify({'status': 'ok'})
+
+    user_id = require_auth()
+    if not user_id:
+        return jsonify({'error': '请先登录后再上传照片'}), 401
+
+    file = request.files.get('file')
+    title = (request.form.get('title') or '').strip()
+    game_date = (request.form.get('gameDate') or '').strip()
+    location = (request.form.get('location') or '').strip()
+    description = (request.form.get('description') or '').strip()
+
+    if not file or not file.filename:
+        return jsonify({'error': '请选择照片'}), 400
+    if not title:
+        return jsonify({'error': '请填写这次球局的标题'}), 400
+    if len(title) > 60 or len(location) > 80 or len(description) > 500:
+        return jsonify({'error': '标题、地点或纪念文字过长'}), 400
+    if game_date:
+        try:
+            parsed_date = date.fromisoformat(game_date)
+            if parsed_date > date.today():
+                return jsonify({'error': '打球日期不能晚于今天'}), 400
+        except ValueError:
+            return jsonify({'error': '打球日期格式无效'}), 400
+
+    extension = detect_image_extension(file)
+    if not extension:
+        return jsonify({'error': '文件不是有效的 JPG、PNG、GIF 或 WebP 图片'}), 400
+
+    filename = f"game_{user_id}_{uuid.uuid4().hex}.{extension}"
+    filepath = os.path.join(UPLOAD_FOLDER, filename)
+    try:
+        file.save(filepath)
+        photo_id = save_game_photo(
+            title, game_date, location, description,
+            f"/uploads/{filename}", file.filename, user_id
+        )
+        return jsonify({
+            'success': True,
+            'message': '照片已加入回忆图库',
+            'photoId': photo_id,
+        }), 201
+    except Exception:
+        if os.path.exists(filepath):
+            os.remove(filepath)
+        app.logger.exception('上传回忆照片失败')
+        return jsonify({'error': '照片保存失败'}), 500
+
+
 @app.route('/api/duel/compare', methods=['POST', 'OPTIONS'])
 def duel_compare():
     """
@@ -323,7 +504,7 @@ def duel_compare():
         return jsonify({'status': 'ok'})
     
     try:
-        data = request.get_json()
+        data = get_json_object() or {}
         
         return jsonify({
             'success': False,
@@ -357,6 +538,15 @@ def api_players():
     if os.path.exists(players_path):
         with open(players_path, 'r', encoding='utf-8') as f:
             players = json.load(f)
+        # 文件内容被管理员替换后路径可能不变，追加 mtime 让手机和电脑立即刷新缓存。
+        for player in players:
+            for field in ('profileImage', 'actionGif'):
+                asset_path = (player.get(field) or '').split('?', 1)[0]
+                if not asset_path or asset_path.startswith(('http://', 'https://')):
+                    continue
+                full_path = os.path.join(ROOT_DIR, asset_path.replace('/', os.sep))
+                if os.path.isfile(full_path):
+                    player[field] = f"{asset_path}?v={os.stat(full_path).st_mtime_ns}"
         return jsonify({'success': True, 'data': players})
     return jsonify({'error': '数据文件不存在'}), 404
 
@@ -381,7 +571,7 @@ def auth_register():
     if request.method == 'OPTIONS':
         return jsonify({'status': 'ok'})
     try:
-        data = request.get_json()
+        data = get_json_object() or {}
         username = (data.get('username') or '').strip()
         password = (data.get('password') or '').strip()
         email = (data.get('email') or '').strip()
@@ -401,7 +591,7 @@ def auth_login():
     if request.method == 'OPTIONS':
         return jsonify({'status': 'ok'})
     try:
-        data = request.get_json()
+        data = get_json_object() or {}
         username = (data.get('username') or '').strip()
         password = (data.get('password') or '').strip()
         if not username or not password:
@@ -485,7 +675,7 @@ def admin_set_admin(user_id):
     resp = require_admin()
     if isinstance(resp, tuple):
         return resp
-    data = request.get_json()
+    data = get_json_object() or {}
     set_user_admin(user_id, data.get('isAdmin', True))
     return jsonify({'success': True})
 
@@ -544,6 +734,8 @@ def admin_approve_upload(upload_id):
             return jsonify({'error': '记录不存在'}), 404
 
         upload = dict(row)
+        if upload.get('status') == 'approved':
+            return jsonify({'error': '该图片已经采用'}), 409
         src_path = os.path.join(ROOT_DIR, upload['file_path'].lstrip('/'))
         if not os.path.exists(src_path):
             return jsonify({'error': '文件不存在'}), 404
@@ -569,19 +761,26 @@ def admin_approve_upload(upload_id):
 
         # 更新 players.json
         players_path = os.path.join(ROOT_DIR, 'data', 'players.json')
+        player_found = False
         if os.path.exists(players_path):
             with open(players_path, 'r', encoding='utf-8') as f:
                 players = json.load(f)
             for p in players:
-                if p['id'] == upload['player_id']:
+                if str(p.get('id')) == str(upload.get('player_id')):
                     if upload['image_type'] == 'profile':
                         p['profileImage'] = relative_path
                     else:
                         p['actionGif'] = relative_path
+                    player_found = True
                     break
+            if not player_found:
+                if os.path.exists(dest_path):
+                    os.remove(dest_path)
+                return jsonify({'error': '找不到对应球员，无法更新资料库'}), 404
             with open(players_path, 'w', encoding='utf-8') as f:
                 json.dump(players, f, indent=2, ensure_ascii=False)
 
+        mark_image_upload_approved(upload_id)
         return jsonify({
             'success': True,
             'message': '已采用并更新球员数据',
@@ -610,9 +809,19 @@ def player_submit():
     if not user_id:
         return jsonify({'error': '请先登录'}), 401
     try:
-        data = request.get_json()
+        data = get_json_object()
         if not data or not data.get('name'):
             return jsonify({'error': '请填写球员名称'}), 400
+        limits = {
+            'name': 80, 'nameCn': 40, 'nickname': 60, 'team': 80,
+            'teamAbbr': 12, 'position': 20, 'height': 30, 'weight': 30,
+            'honors': 500, 'actionDescription': 500,
+        }
+        for field, limit in limits.items():
+            value = str(data.get(field) or '').strip()
+            if len(value) > limit:
+                return jsonify({'error': f'{field} 内容过长'}), 400
+            data[field] = value
         sub_id = save_player_submission(data, user_id)
         return jsonify({'success': True, 'submissionId': sub_id, 'message': '提交成功，等待管理员审核'})
     except Exception as e:
@@ -629,41 +838,73 @@ def admin_player_submissions():
 
 @app.route('/api/admin/player-submissions/<int:sub_id>/approve', methods=['POST'])
 def admin_approve_player(sub_id):
-    """管理员审核通过：写入 players.json"""
+    """管理员审核通过：AI 补全资料、生成占位视觉并写入 players.json。"""
     resp = require_admin()
     if isinstance(resp, tuple):
         return resp
     try:
-        sub = approve_player_submission(sub_id)
+        sub = get_player_submission(sub_id)
         if not sub:
             return jsonify({'error': '记录不存在'}), 404
+        if sub.get('status') == 'approved':
+            return jsonify({'error': '该球星已经通过审核'}), 409
+        if not is_ai_configured():
+            return jsonify({'error': 'AI 服务尚未配置，暂时无法自动完善球星资料'}), 503
 
         players_path = os.path.join(ROOT_DIR, 'data', 'players.json')
         with open(players_path, 'r', encoding='utf-8') as f:
             players = json.load(f)
 
+        if any(
+            str(player.get('name', '')).strip().casefold() == str(sub['name']).strip().casefold()
+            for player in players
+        ):
+            return jsonify({'error': '资料库中已存在同名球星'}), 409
+
+        try:
+            ai_metadata = generate_player_metadata(sub)
+        except AIAnalyzerError as ai_error:
+            app.logger.warning('新球星 AI 补全失败: %s', ai_error)
+            return jsonify({'error': f'AI 完善失败：{ai_error}，请稍后重试'}), 503
+
+        def submitted_or_ai(submitted_key, ai_key):
+            return (sub.get(submitted_key) or ai_metadata.get(ai_key) or '').strip()
+
         max_id = max(p['id'] for p in players) if players else 0
+        player_slug = re.sub(
+            r'[^\w\-]', '_', str(sub['name']).lower().replace(' ', '_')
+        ).strip('_') or f'player_{max_id + 1}'
+        profile_image, action_image = create_player_visuals(
+            sub['name'], player_slug, ai_metadata.get('visualTheme', {}), ROOT_DIR
+        )
         new_player = {
             'id': max_id + 1,
             'name': sub['name'],
-            'nameCn': sub['name_cn'] or '',
-            'nickname': sub['nickname'] or '',
-            'team': sub['team'] or '',
-            'teamAbbr': sub['team_abbr'] or '',
-            'position': sub['position'] or '',
-            'height': sub['height'] or '',
-            'weight': sub['weight'] or '',
-            'honors': sub['honors'] or '',
-            'actionDescription': sub['action_description'] or '',
-            'profileImage': '',
-            'actionGif': '',
+            'nameCn': submitted_or_ai('name_cn', 'nameCn'),
+            'nickname': submitted_or_ai('nickname', 'nickname'),
+            'team': submitted_or_ai('team', 'team'),
+            'teamAbbr': submitted_or_ai('team_abbr', 'teamAbbr'),
+            'position': submitted_or_ai('position', 'position'),
+            'height': submitted_or_ai('height', 'height'),
+            'weight': submitted_or_ai('weight', 'weight'),
+            'honors': submitted_or_ai('honors', 'honors'),
+            'actionDescription': submitted_or_ai('action_description', 'actionDescription'),
+            'profileSummary': ai_metadata.get('profileSummary', ''),
+            'profileImage': profile_image,
+            'actionGif': action_image,
+            'visualSource': 'ai-placeholder',
         }
         players.append(new_player)
 
         with open(players_path, 'w', encoding='utf-8') as f:
             json.dump(players, f, indent=2, ensure_ascii=False)
 
-        return jsonify({'success': True, 'message': f'已添加球员 {sub["name"]}', 'player': new_player})
+        approve_player_submission(sub_id)
+        return jsonify({
+            'success': True,
+            'message': f'已添加球员 {sub["name"]}，AI 资料和临时视觉已同步',
+            'player': new_player
+        })
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 

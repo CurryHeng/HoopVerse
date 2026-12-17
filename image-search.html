@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
+    <link rel="icon" type="image/svg+xml" href="images/basketball-placeholder.svg">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>球星图片搜索下载</title>
     <meta name="description" content="搜索并下载免费可商用的球星图片，支持NBA球星、足球球星等">
@@ -10,9 +11,11 @@
 </head>
 <body>
     <nav class="main-nav">
-        <a href="index.html" class="nav-link-btn">球星资料库</a>
-        <a href="index.html" class="nav-link-btn">天赋分析</a>
-        <a href="index.html" class="nav-link-btn">排行榜</a>
+        <a href="index.html#home" class="nav-link-btn">球星资料库</a>
+        <a href="index.html#talent" class="nav-link-btn">天赋分析</a>
+        <a href="index.html#rankings" class="nav-link-btn">排行榜</a>
+        <a href="index.html#rules" class="nav-link-btn">规则介绍</a>
+        <a href="index.html#gallery" class="nav-link-btn">回忆图库</a>
         <a href="image-search.html" class="nav-link-btn active">图片搜索</a>
         <a href="contribute.html" class="nav-link-btn">贡献图片</a>
         <button id="admin-nav-btn" class="nav-btn hidden">管理</button>
@@ -133,7 +136,7 @@
                 </div>
                 <div class="form-group">
                     <label>密码</label>
-                    <input type="password" id="reg-password" placeholder="至少4个字符" required>
+                    <input type="password" id="reg-password" placeholder="至少8个字符" minlength="8" required>
                 </div>
                 <button type="submit" class="btn-submit">注册</button>
                 <p class="auth-switch">
@@ -144,6 +147,7 @@
         </div>
     </div>
 
+    <script src="js/cloud.js"></script>
     <script src="js/auth.js"></script>
     <script src="js/image-search.js"></script>
 </body>

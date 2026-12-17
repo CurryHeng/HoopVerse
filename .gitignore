@@ -15,12 +15,15 @@ env/
 
 # 环境变量（重要！包含API Key）
 .env
+.env.*
+!.env.example
 node_modules/
 cloud/.local/
 cloud/dist/
 
-# 数据库文件（可选，看你是否需要保留用户数据）
-# data/basketball.db
+# 本地用户数据和 SQLite 日志不进入源码仓库
+data/*.db
+data/*.db-*
 
 # IDE
 .idea/

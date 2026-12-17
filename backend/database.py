@@ -5,6 +5,7 @@
 
 import sqlite3
 import json
+import os
 from datetime import datetime
 from pathlib import Path
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -28,6 +29,7 @@ def init_db():
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS user_profiles (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
+            auth_user_id INTEGER,
             nickname TEXT NOT NULL,
             height REAL NOT NULL,
             weight REAL NOT NULL,
@@ -36,9 +38,17 @@ def init_db():
             running_jump REAL,
             position TEXT,
             play_style TEXT,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (auth_user_id) REFERENCES users (id)
         )
     """)
+
+    # 兼容已有数据库：SQLite 的 CREATE TABLE IF NOT EXISTS 不会补充新列。
+    profile_columns = {
+        row["name"] for row in cursor.execute("PRAGMA table_info(user_profiles)").fetchall()
+    }
+    if "auth_user_id" not in profile_columns:
+        cursor.execute("ALTER TABLE user_profiles ADD COLUMN auth_user_id INTEGER")
     
     # 天赋评分记录表
     cursor.execute("""
@@ -50,6 +60,7 @@ def init_db():
             matched_star_fun TEXT,
             scores TEXT,
             comments TEXT,
+            ai_report TEXT,
             version TEXT DEFAULT 'active',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (user_id) REFERENCES user_profiles (id)
@@ -116,6 +127,34 @@ def init_db():
             file_path TEXT NOT NULL,
             original_name TEXT,
             uploaded_by INTEGER,
+            status TEXT DEFAULT 'pending',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (uploaded_by) REFERENCES users (id)
+        )
+    """)
+    upload_columns = {
+        row["name"] for row in cursor.execute("PRAGMA table_info(image_uploads)").fetchall()
+    }
+    if "status" not in upload_columns:
+        cursor.execute("ALTER TABLE image_uploads ADD COLUMN status TEXT DEFAULT 'pending'")
+
+    score_columns = {
+        row["name"] for row in cursor.execute("PRAGMA table_info(talent_scores)").fetchall()
+    }
+    if "ai_report" not in score_columns:
+        cursor.execute("ALTER TABLE talent_scores ADD COLUMN ai_report TEXT")
+
+    # 球友活动回忆图库
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS game_photos (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            game_date TEXT,
+            location TEXT,
+            description TEXT,
+            file_path TEXT NOT NULL,
+            original_name TEXT,
+            uploaded_by INTEGER NOT NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (uploaded_by) REFERENCES users (id)
         )
@@ -148,7 +187,8 @@ def init_db():
 
 # ── 认证相关 ──────────────────────────────────────────
 
-SECRET_KEY = "basketball-talent-secret-key-2024"
+# 本地开发保留稳定的回退值；部署环境必须通过 SECRET_KEY 覆盖。
+SECRET_KEY = os.environ.get("SECRET_KEY", "development-only-change-me")
 
 def get_token_serializer():
     return URLSafeTimedSerializer(SECRET_KEY, salt='auth')
@@ -215,7 +255,8 @@ def get_all_users_admin():
         SELECT u.id, u.username, u.email, u.is_admin, u.created_at,
                COUNT(ts.id) as analyze_count
         FROM users u
-        LEFT JOIN talent_scores ts ON u.id = ts.user_id
+        LEFT JOIN user_profiles up ON u.id = up.auth_user_id
+        LEFT JOIN talent_scores ts ON up.id = ts.user_id
         GROUP BY u.id
         ORDER BY u.created_at DESC
     """)
@@ -285,9 +326,10 @@ def save_user_profile(data):
     
     cursor.execute("""
         INSERT INTO user_profiles 
-        (nickname, height, weight, arm_span, vertical_jump, running_jump, position, play_style)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        (auth_user_id, nickname, height, weight, arm_span, vertical_jump, running_jump, position, play_style)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
+        data.get('authUserId'),
         data.get('nickname', '匿名球员'),
         data.get('height'),
         data.get('weight'),
@@ -311,8 +353,8 @@ def save_talent_score(user_id, result):
     
     cursor.execute("""
         INSERT INTO talent_scores 
-        (user_id, matched_star, matched_star_active, matched_star_fun, scores, comments, version)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        (user_id, matched_star, matched_star_active, matched_star_fun, scores, comments, ai_report, version)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         user_id,
         result.get('matchedStar'),
@@ -320,6 +362,7 @@ def save_talent_score(user_id, result):
         json.dumps(result.get('matchedStarFun'), ensure_ascii=False),
         json.dumps(result.get('scores'), ensure_ascii=False),
         json.dumps(result.get('comments'), ensure_ascii=False),
+        json.dumps(result.get('aiReport'), ensure_ascii=False) if result.get('aiReport') else None,
         'active'
     ))
     
@@ -438,7 +481,7 @@ def get_user_detail(user_id):
     
     cursor.execute("""
         SELECT matched_star, matched_star_active, matched_star_fun, 
-               scores, comments, created_at
+               scores, comments, ai_report, created_at
         FROM talent_scores
         WHERE user_id = ?
         ORDER BY created_at DESC
@@ -471,6 +514,7 @@ def get_user_detail(user_id):
             'matchedStarFun': json.loads(score_row['matched_star_fun']) if score_row['matched_star_fun'] else {},
             'scores': json.loads(score_row['scores']) if score_row['scores'] else {},
             'comments': json.loads(score_row['comments']) if score_row['comments'] else {},
+            'aiReport': json.loads(score_row['ai_report']) if score_row['ai_report'] else None,
             'createdAt': score_row['created_at']
         }
     
@@ -565,7 +609,7 @@ def get_all_uploads():
     cursor = conn.cursor()
     cursor.execute("""
         SELECT iu.id, iu.player_name, iu.player_id, iu.image_type,
-               iu.file_path, iu.original_name, iu.created_at,
+               iu.file_path, iu.original_name, iu.status, iu.created_at,
                u.username as uploaded_by_name
         FROM image_uploads iu
         LEFT JOIN users u ON iu.uploaded_by = u.id
@@ -575,6 +619,17 @@ def get_all_uploads():
     rows = cursor.fetchall()
     conn.close()
     return [dict(r) for r in rows]
+
+
+def mark_image_upload_approved(upload_id):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute(
+        "UPDATE image_uploads SET status = 'approved' WHERE id = ?",
+        (upload_id,)
+    )
+    conn.commit()
+    conn.close()
 
 
 def delete_upload_by_id(upload_id):
@@ -588,6 +643,41 @@ def delete_upload_by_id(upload_id):
     conn.commit()
     conn.close()
     return file_path
+
+
+# ── 回忆图库 ──────────────────────────────────────────
+
+def save_game_photo(title, game_date, location, description, file_path, original_name, uploaded_by):
+    """保存一次球局照片及其纪念信息。"""
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("""
+        INSERT INTO game_photos
+        (title, game_date, location, description, file_path, original_name, uploaded_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+    """, (title, game_date, location, description, file_path, original_name, uploaded_by))
+    photo_id = cursor.lastrowid
+    conn.commit()
+    conn.close()
+    return photo_id
+
+
+def get_game_photos(limit=60):
+    """获取回忆图库，优先按球局日期、再按上传时间倒序展示。"""
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT gp.id, gp.title, gp.game_date, gp.location, gp.description,
+               gp.file_path, gp.created_at, u.username AS uploaded_by_name
+        FROM game_photos gp
+        JOIN users u ON u.id = gp.uploaded_by
+        ORDER BY COALESCE(NULLIF(gp.game_date, ''), DATE(gp.created_at)) DESC,
+                 gp.created_at DESC
+        LIMIT ?
+    """, (limit,))
+    rows = cursor.fetchall()
+    conn.close()
+    return [dict(row) for row in rows]
 
 # ── 球员提交审核 ──────────────────────────────────────
 
@@ -622,15 +712,21 @@ def get_all_submissions():
     conn.close()
     return [dict(r) for r in rows]
 
+def get_player_submission(sub_id):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM player_submissions WHERE id = ?", (sub_id,))
+    row = cursor.fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+
 def approve_player_submission(sub_id):
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute("UPDATE player_submissions SET status = 'approved' WHERE id = ?", (sub_id,))
     conn.commit()
-    cursor.execute("SELECT * FROM player_submissions WHERE id = ?", (sub_id,))
-    row = cursor.fetchone()
     conn.close()
-    return dict(row) if row else None
 
 def reject_player_submission(sub_id):
     conn = get_db()

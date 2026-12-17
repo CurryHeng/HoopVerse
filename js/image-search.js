@@ -5,8 +5,8 @@
 
 class ImageSearcher {
     constructor() {
-        this.unsplashKey = localStorage.getItem('unsplash_key') || '';
-        this.pexelsKey = localStorage.getItem('pexels_key') || '';
+        this.unsplashKey = window.BALL_READ_ONLY ? '' : localStorage.getItem('unsplash_key') || '';
+        this.pexelsKey = window.BALL_READ_ONLY ? '' : localStorage.getItem('pexels_key') || '';
         this.currentImages = [];
         this.players = [];
         this.init();
@@ -196,8 +196,8 @@ class ImageSearcher {
             <div class="image-card" data-index="${i}">
                 <div class="image-wrapper">
                     <div class="image-loading">加载中...</div>
-                    <img src="${img.url}"
-                         alt="${img.description}"
+                    <img src="${escapeHTML(img.url)}"
+                         alt="${escapeHTML(img.description)}"
                          loading="lazy"
                          onload="this.previousElementSibling.style.display='none'"
                          onerror="this.previousElementSibling.textContent='加载失败'">
@@ -206,9 +206,9 @@ class ImageSearcher {
                     </div>
                 </div>
                 <div class="image-info">
-                    <div class="image-desc">${img.description}</div>
+                    <div class="image-desc">${escapeHTML(img.description)}</div>
                     <div class="image-meta">
-                        <span class="image-source">${img.source} · ${img.author}</span>
+                        <span class="image-source">${escapeHTML(img.source)} · ${escapeHTML(img.author)}</span>
                         <button class="download-btn" data-index="${i}">下载</button>
                     </div>
                 </div>

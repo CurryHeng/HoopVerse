@@ -2,15 +2,14 @@
  * 共享认证逻辑（所有页面通用）
  */
 
-const API_BASE = (function() {
-    const h = window.location.hostname;
-    return (!h || h === 'localhost' || h === '127.0.0.1') ? '' : 'https://CurryHeng.pythonanywhere.com';
-})();
+// 前后端同域部署（Flask 同时托管页面和 /api），一律走相对路径。
+// 如需拆分部署，可在页面中先定义 window.API_BASE 覆盖。
+const API_BASE = window.API_BASE || '';
 
 let currentUser = null;
 const TOKEN_KEY = 'basketball_auth_token';
 
-function getToken() { return localStorage.getItem(TOKEN_KEY); }
+function getToken() { return window.BALL_READ_ONLY ? null : localStorage.getItem(TOKEN_KEY); }
 function setToken(t) { localStorage.setItem(TOKEN_KEY, t); }
 function clearToken() { localStorage.removeItem(TOKEN_KEY); }
 
@@ -59,6 +58,7 @@ function updateAuthUI() {
 }
 
 function openAuth() {
+    if (window.BALL_READ_ONLY) return alert('当前为只读浏览，请使用 HTTPS 安全连接登录。');
     const modal = document.getElementById('auth-modal');
     if (!modal) return;
     modal.classList.remove('hidden');
@@ -99,9 +99,9 @@ function initAuth() {
     const logoutBtn = document.getElementById('logout-btn');
     const adminBtn = document.getElementById('admin-nav-btn');
 
-    // 独立页面（非 index.html）上的管理按钮跳转到首页
+    // 独立页面（非 index.html）上的管理按钮跳转到首页管理模块
     if (adminBtn && !document.getElementById('admin-page')) {
-        adminBtn.addEventListener('click', () => { window.location.href = 'index.html'; });
+        adminBtn.addEventListener('click', () => { window.location.href = 'index.html#admin'; });
     }
 
     if (loginBtn) loginBtn.addEventListener('click', openAuth);
