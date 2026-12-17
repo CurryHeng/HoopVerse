@@ -43,7 +43,7 @@ class ContributionManager {
     }
 
     requireLogin() {
-        const token = localStorage.getItem('basketball_auth_token');
+        const token = getToken();
         if (token) return token;
         if (typeof openAuth === 'function') openAuth();
         else alert('请先登录后再提交');
@@ -185,7 +185,7 @@ class ContributionManager {
                 form.reset();
                 this.setStatus(
                     'player-submit-status',
-                    '球星已提交审核。管理员通过时，AI 会补全资料并生成临时视觉素材。',
+                    '球星已提交审核。通过后可继续贡献照片和动图。',
                     'success'
                 );
             } catch (error) {

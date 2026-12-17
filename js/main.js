@@ -38,7 +38,7 @@ const rankingsList = document.getElementById('rankings-list');
 let currentUser = null;
 const TOKEN_KEY = 'basketball_auth_token';
 
-function getToken() { return localStorage.getItem(TOKEN_KEY); }
+function getToken() { return window.BALL_READ_ONLY ? null : localStorage.getItem(TOKEN_KEY); }
 function setToken(t) { localStorage.setItem(TOKEN_KEY, t); }
 function clearToken() { localStorage.removeItem(TOKEN_KEY); }
 
@@ -85,6 +85,7 @@ function updateAuthUI() {
 
 // ── 登录弹窗 ──
 function openAuth() {
+    if (window.BALL_READ_ONLY) return alert('当前为只读浏览，请使用 HTTPS 安全连接登录。');
     document.getElementById('auth-modal').classList.remove('hidden');
     document.getElementById('auth-error').classList.add('hidden');
     document.getElementById('reg-error').classList.add('hidden');
@@ -1140,8 +1141,7 @@ function init() {
     loadPlayers();
     checkAuth().then(() => {
         navigateFromHash();
-        // 未登录时自动弹出登录框
-        if (!currentUser) {
+        if (!currentUser && !window.BALL_READ_ONLY) {
             openAuth();
         }
     });

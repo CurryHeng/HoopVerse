@@ -5,8 +5,8 @@
 
 class ImageSearcher {
     constructor() {
-        this.unsplashKey = localStorage.getItem('unsplash_key') || '';
-        this.pexelsKey = localStorage.getItem('pexels_key') || '';
+        this.unsplashKey = window.BALL_READ_ONLY ? '' : localStorage.getItem('unsplash_key') || '';
+        this.pexelsKey = window.BALL_READ_ONLY ? '' : localStorage.getItem('pexels_key') || '';
         this.currentImages = [];
         this.players = [];
         this.init();

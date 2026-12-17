@@ -9,7 +9,7 @@ const API_BASE = window.API_BASE || '';
 let currentUser = null;
 const TOKEN_KEY = 'basketball_auth_token';
 
-function getToken() { return localStorage.getItem(TOKEN_KEY); }
+function getToken() { return window.BALL_READ_ONLY ? null : localStorage.getItem(TOKEN_KEY); }
 function setToken(t) { localStorage.setItem(TOKEN_KEY, t); }
 function clearToken() { localStorage.removeItem(TOKEN_KEY); }
 
@@ -58,6 +58,7 @@ function updateAuthUI() {
 }
 
 function openAuth() {
+    if (window.BALL_READ_ONLY) return alert('当前为只读浏览，请使用 HTTPS 安全连接登录。');
     const modal = document.getElementById('auth-modal');
     if (!modal) return;
     modal.classList.remove('hidden');
