@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>篮球球星资料库</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <nav class="main-nav">
+        <button class="nav-btn active" data-page="home">球星资料库</button>
+        <button class="nav-btn" data-page="talent">天赋分析</button>
+        <button class="nav-btn" data-page="rankings">排行榜</button>
+        <button class="nav-btn" data-page="rules">规则介绍</button>
+        <button class="nav-btn" data-page="gallery">回忆图库</button>
+        <button class="nav-btn" onclick="location.href='image-search.html'" data-external>图片搜索</button>
+        <button class="nav-btn" onclick="location.href='contribute.html'" data-external>贡献图片</button>
+        <button id="admin-nav-btn" class="nav-btn hidden" data-page="admin">管理</button>
+        <div class="nav-auth">
+            <button id="login-btn" class="nav-link-btn">登录</button>
+            <div id="user-info" class="user-info hidden">
+                <span id="user-display" class="user-display"></span>
+                <button id="logout-btn" class="nav-link-btn">退出</button>
+            </div>
+        </div>
+    </nav>
+
+    <div id="home-page" class="page">
+        <header class="header">
+            <h1 class="title">
+                <span class="title-icon">🏀</span>
+                篮球球星资料库
+            </h1>
+            <div class="search-container">
+                <input type="text" id="search-input" class="search-input" placeholder="搜索球星姓名或昵称...">
+                <span class="search-icon">🔍</span>
+            </div>
+        </header>
+
+        <div class="filter-section">
+            <div class="team-tags" id="team-tags"></div>
+        </div>
+
+        <div class="stats-bar">
+            <span id="result-count" class="result-count">加载中...</span>
+        </div>
+
+        <main class="cards-container" id="cards-container"></main>
+
+        <div id="empty-state" class="empty-state hidden">
+            <div class="empty-icon">🔍</div>
+            <p class="empty-text">没有找到匹配的球星</p>
+            <button id="clear-filters" class="btn-clear">清除筛选</button>
+        </div>
+    </div>
+
+    <div id="talent-page" class="page hidden">
+        <div class="talent-container">
+            <h2 class="talent-title">🏀 篮球天赋分析</h2>
+            <p class="talent-subtitle">输入你的身体数据，匹配NBA球星模板！</p>
+            
+            <form id="talent-form" class="talent-form">
+                <div class="form-group">
+                    <label>昵称 <span class="required">*</span></label>
+                    <input type="text" name="nickname" placeholder="你的球友昵称" required>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>身高(cm) <span class="required">*</span></label>
+                        <input type="number" name="height" placeholder="175-220" min="150" max="250" required>
+                    </div>
+                    <div class="form-group">
+                        <label>体重(kg) <span class="required">*</span></label>
+                        <input type="number" name="weight" placeholder="50-150" min="40" max="200" required>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>臂展(cm)</label>
+                        <input type="number" name="armSpan" placeholder="可选">
+                    </div>
+                    <div class="form-group">
+                        <label>惯用位置</label>
+                        <select name="position">
+                            <option value="">选择位置</option>
+                            <option value="PG">控球后卫</option>
+                            <option value="SG">得分后卫</option>
+                            <option value="SF">小前锋</option>
+                            <option value="PF">大前锋</option>
+                            <option value="C">中锋</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>原地弹跳(cm)</label>
+                        <input type="number" name="verticalJump" placeholder="40-100">
+                    </div>
+                    <div class="form-group">
+                        <label>助跑弹跳(cm)</label>
+                        <input type="number" name="runningJump" placeholder="50-120">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>打法风格（可多选）</label>
+                    <div class="style-tags">
+                        <label class="style-tag"><input type="checkbox" name="playStyle" value="投射">投射</label>
+                        <label class="style-tag"><input type="checkbox" name="playStyle" value="突破">突破</label>
+                        <label class="style-tag"><input type="checkbox" name="playStyle" value="组织">组织</label>
+                        <label class="style-tag"><input type="checkbox" name="playStyle" value="防守">防守</label>
+                        <label class="style-tag"><input type="checkbox" name="playStyle" value="单打">单打</label>
+                        <label class="style-tag"><input type="checkbox" name="playStyle" value="暴扣">暴扣</label>
+                    </div>
+                </div>
+
+                <label class="ai-consent-card">
+                    <input type="checkbox" name="useAI" checked>
+                    <span class="ai-consent-icon">✨</span>
+                    <span>
+                        <strong>生成 AI 个性化解读</strong>
+                        <small>仅向学校大模型发送体测和球场数据，不发送账号、邮箱等登录信息。</small>
+                    </span>
+                </label>
+
+                <button type="submit" class="btn-submit">开始分析</button>
+            </form>
+
+            <div id="talent-result" class="talent-result hidden">
+                <div class="result-header">
+                    <h3>分析结果</h3>
+                </div>
+                
+                <div class="result-match">
+                    <div class="match-card active-match">
+                        <div class="match-label">现役球星模板</div>
+                        <div id="result-star-active" class="match-name"></div>
+                        <div id="result-star-desc" class="match-desc"></div>
+                    </div>
+                    <div class="match-card fun-match">
+                        <div class="match-label">养生版本</div>
+                        <div id="result-star-fun" class="match-name"></div>
+                        <div id="result-star-fun-desc" class="match-desc"></div>
+                    </div>
+                </div>
+
+                <div class="result-scores">
+                    <h4>天赋评分</h4>
+                    <div class="score-bars" id="score-bars"></div>
+                </div>
+
+                <div class="result-comments">
+                    <h4>专家点评</h4>
+                    <div id="comments-list"></div>
+                </div>
+
+                <section id="ai-report" class="ai-report hidden">
+                    <div class="ai-report-heading">
+                        <div>
+                            <span class="ai-label">DUT AI COACH</span>
+                            <h4>AI 私人训练报告</h4>
+                        </div>
+                        <span id="ai-model-badge" class="ai-model-badge"></span>
+                    </div>
+                    <article id="ai-generated-template" class="ai-generated-template">
+                        <div class="ai-template-topline">
+                            <span>AI GENERATED ARCHETYPE</span>
+                            <strong id="ai-template-position"></strong>
+                        </div>
+                        <h3 id="ai-template-name"></h3>
+                        <p id="ai-template-nickname" class="ai-template-nickname"></p>
+                        <p id="ai-template-archetype" class="ai-template-archetype"></p>
+                        <div id="ai-template-styles" class="ai-template-tags"></div>
+                        <p id="ai-template-description" class="ai-template-description"></p>
+                        <div class="ai-template-section">
+                            <strong>招牌动作</strong>
+                            <div id="ai-template-moves" class="ai-template-tags"></div>
+                        </div>
+                        <div class="ai-template-path">
+                            <strong>成长路线</strong>
+                            <p id="ai-template-path"></p>
+                        </div>
+                    </article>
+                    <p id="ai-summary" class="ai-summary"></p>
+                    <div class="ai-insight-grid">
+                        <div class="ai-insight-card strength">
+                            <h5>💪 你的优势</h5>
+                            <ul id="ai-strengths"></ul>
+                        </div>
+                        <div class="ai-insight-card improvement">
+                            <h5>🎯 提升方向</h5>
+                            <ul id="ai-improvements"></ul>
+                        </div>
+                    </div>
+                    <div class="ai-training">
+                        <h5>本周训练计划</h5>
+                        <div id="ai-training-plan" class="ai-training-plan"></div>
+                    </div>
+                    <p id="ai-encouragement" class="ai-encouragement"></p>
+                </section>
+                <div id="ai-unavailable" class="ai-unavailable hidden"></div>
+
+                <button id="retry-btn" class="btn-retry">重新分析</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="rankings-page" class="page hidden">
+        <div class="rankings-container">
+            <h2 class="rankings-title">🏆 天赋排行榜</h2>
+            <div class="rankings-tabs">
+                <button class="rankings-tab active" data-view="list">排行榜</button>
+                <button class="rankings-tab" data-view="lineup">最佳阵容</button>
+            </div>
+            <div id="rankings-list" class="rankings-list"></div>
+            <div id="lineup-view" class="lineup-view hidden">
+                <div class="court">
+                    <div class="court-floor"></div>
+                    <div class="court-pos pg-pos" data-pos="PG">
+                        <div class="court-pos-badge">PG</div>
+                        <div class="court-player" id="lineup-PG">
+                            <div class="court-player-icon">🏀</div>
+                            <div class="court-player-name">等待数据</div>
+                            <div class="court-player-score"></div>
+                        </div>
+                    </div>
+                    <div class="court-pos sg-pos" data-pos="SG">
+                        <div class="court-pos-badge">SG</div>
+                        <div class="court-player" id="lineup-SG">
+                            <div class="court-player-icon">🏀</div>
+                            <div class="court-player-name">等待数据</div>
+                            <div class="court-player-score"></div>
+                        </div>
+                    </div>
+                    <div class="court-pos sf-pos" data-pos="SF">
+                        <div class="court-pos-badge">SF</div>
+                        <div class="court-player" id="lineup-SF">
+                            <div class="court-player-icon">🏀</div>
+                            <div class="court-player-name">等待数据</div>
+                            <div class="court-player-score"></div>
+                        </div>
+                    </div>
+                    <div class="court-pos pf-pos" data-pos="PF">
+                        <div class="court-pos-badge">PF</div>
+                        <div class="court-player" id="lineup-PF">
+                            <div class="court-player-icon">🏀</div>
+                            <div class="court-player-name">等待数据</div>
+                            <div class="court-player-score"></div>
+                        </div>
+                    </div>
+                    <div class="court-pos c-pos" data-pos="C">
+                        <div class="court-pos-badge">C</div>
+                        <div class="court-player" id="lineup-C">
+                            <div class="court-player-icon">🏀</div>
+                            <div class="court-player-name">等待数据</div>
+                            <div class="court-player-score"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="rules-page" class="page hidden">
+        <section class="community-container">
+            <div class="community-hero rules-hero">
+                <span class="community-kicker">PLAY FAIR · PLAY TOGETHER</span>
+                <h2>🏀 球场规则介绍</h2>
+                <p>先把规则说清楚，再痛快打一场。正式比赛以当场裁判为准，球友局建议开场前统一口径。</p>
+            </div>
+
+            <div class="rule-highlight">
+                <div>
+                    <span class="rule-highlight-number">01</span>
+                    <strong>尊重优先</strong>
+                    <p>尊重队友、对手和裁判。发生争议先停球沟通，不升级冲突。</p>
+                </div>
+                <div>
+                    <span class="rule-highlight-number">02</span>
+                    <strong>安全第一</strong>
+                    <p>不垫脚、不拉拽空中球员，身体不适及时示意下场。</p>
+                </div>
+                <div>
+                    <span class="rule-highlight-number">03</span>
+                    <strong>赛前约定</strong>
+                    <p>先确认比分、胜负条件、犯规处理和球权规则。</p>
+                </div>
+            </div>
+
+            <div class="rules-grid">
+                <article class="rule-card">
+                    <div class="rule-icon">⏱️</div>
+                    <h3>比赛时间</h3>
+                    <p>正式篮球通常分四节进行。球友半场局可采用先得 11 分或 21 分获胜，开场前约定是否需要领先 2 分。</p>
+                </article>
+                <article class="rule-card">
+                    <div class="rule-icon">🎯</div>
+                    <h3>得分方式</h3>
+                    <p>正式全场比赛三分线外得 3 分、线内得 2 分、罚球得 1 分。半场局常用线外 2 分、线内 1 分。</p>
+                </article>
+                <article class="rule-card">
+                    <div class="rule-icon">👣</div>
+                    <h3>走步与二次运球</h3>
+                    <p>持球移动必须合法运球；停球后不能再次运球。接球后的中枢脚移动要符合规则。</p>
+                </article>
+                <article class="rule-card">
+                    <div class="rule-icon">🤝</div>
+                    <h3>犯规</h3>
+                    <p>非法推、拉、打手或阻挡属于犯规。球友局通常犯规后重新发球，投篮犯规处理需赛前约定。</p>
+                </article>
+                <article class="rule-card">
+                    <div class="rule-icon">🔄</div>
+                    <h3>交换球权</h3>
+                    <p>半场比赛进球后通常交换球权；防守方抢到篮板后应把球带出三分线，再组织进攻。</p>
+                </article>
+                <article class="rule-card">
+                    <div class="rule-icon">🛡️</div>
+                    <h3>文明与安全</h3>
+                    <p>禁止危险动作和侮辱性言语。保护落地空间，主动承认明显犯规，让每个人都能开心回家。</p>
+                </article>
+            </div>
+
+            <aside class="pickup-note">
+                <span>球友局推荐约定</span>
+                <p>半场 3v3 · 线外 2 分 / 线内 1 分 · 先到 21 分 · 犯规重新发球 · 防守篮板必须出线。</p>
+            </aside>
+        </section>
+    </div>
+
+    <div id="gallery-page" class="page hidden">
+        <section class="community-container">
+            <div class="community-hero gallery-hero">
+                <span class="community-kicker">OUR GAMES · OUR MEMORIES</span>
+                <h2>📸 球场回忆图库</h2>
+                <p>比分会忘，照片不会。把每次一起打球的瞬间留在这里。</p>
+                <button id="gallery-upload-toggle" class="gallery-primary-btn">＋ 上传这次回忆</button>
+            </div>
+
+            <form id="gallery-upload-form" class="gallery-upload-form hidden">
+                <div class="gallery-form-heading">
+                    <div>
+                        <h3>记录一场球</h3>
+                        <p>支持 JPG、PNG、GIF、WebP，单张不超过 5MB。</p>
+                    </div>
+                    <button type="button" id="gallery-form-close" class="gallery-close-btn" aria-label="关闭">×</button>
+                </div>
+                <div class="form-group">
+                    <label for="gallery-title">标题 <span class="required">*</span></label>
+                    <input id="gallery-title" name="title" type="text" maxlength="60" placeholder="例如：周六晚上的绝杀局" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="gallery-date">打球日期</label>
+                        <input id="gallery-date" name="gameDate" type="date">
+                    </div>
+                    <div class="form-group">
+                        <label for="gallery-location">地点</label>
+                        <input id="gallery-location" name="location" type="text" maxlength="80" placeholder="例如：滨江篮球公园">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="gallery-description">纪念文字</label>
+                    <textarea id="gallery-description" name="description" maxlength="500" rows="4" placeholder="写下这场球最想记住的事情……"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="gallery-file">照片 <span class="required">*</span></label>
+                    <label class="gallery-file-picker" for="gallery-file">
+                        <input id="gallery-file" name="file" type="file" accept="image/jpeg,image/png,image/gif,image/webp" required>
+                        <span id="gallery-file-label">点击选择照片</span>
+                    </label>
+                    <img id="gallery-preview" class="gallery-preview hidden" alt="待上传照片预览">
+                </div>
+                <div id="gallery-form-message" class="gallery-form-message hidden"></div>
+                <button id="gallery-submit" type="submit" class="btn-submit">保存到回忆图库</button>
+            </form>
+
+            <div class="gallery-toolbar">
+                <div>
+                    <h3>我们的球场时刻</h3>
+                    <p id="gallery-count">正在加载照片……</p>
+                </div>
+                <button id="gallery-refresh" class="gallery-secondary-btn">刷新</button>
+            </div>
+            <div id="gallery-grid" class="memory-grid"></div>
+            <div id="gallery-empty" class="gallery-empty hidden">
+                <span>📷</span>
+                <h3>第一张回忆，等你上传</h3>
+                <p>下一次打完球，别忘了拍张合照。</p>
+            </div>
+        </section>
+    </div>
+
+    <div id="user-detail-page" class="page hidden">
+        <div class="user-detail-container">
+            <button id="back-to-rankings" class="btn-back">← 返回排行榜</button>
+            
+            <div class="user-profile-card">
+                <h2 id="user-detail-name" class="user-name"></h2>
+                <div class="user-meta-grid">
+                    <div class="user-meta-item">
+                        <span class="meta-label">身高</span>
+                        <span id="user-detail-height" class="meta-value"></span>
+                    </div>
+                    <div class="user-meta-item">
+                        <span class="meta-label">体重</span>
+                        <span id="user-detail-weight" class="meta-value"></span>
+                    </div>
+                    <div class="user-meta-item">
+                        <span class="meta-label">臂展</span>
+                        <span id="user-detail-armspan" class="meta-value"></span>
+                    </div>
+                    <div class="user-meta-item">
+                        <span class="meta-label">位置</span>
+                        <span id="user-detail-position" class="meta-value"></span>
+                    </div>
+                    <div class="user-meta-item">
+                        <span class="meta-label">原地弹跳</span>
+                        <span id="user-detail-vertical" class="meta-value"></span>
+                    </div>
+                    <div class="user-meta-item">
+                        <span class="meta-label">助跑弹跳</span>
+                        <span id="user-detail-running" class="meta-value"></span>
+                    </div>
+                </div>
+                <div class="user-styles">
+                    <span class="meta-label">打法风格：</span>
+                    <span id="user-detail-styles"></span>
+                </div>
+            </div>
+
+            <div id="user-talent-section" class="user-talent-section">
+                <h3>🎯 匹配球星</h3>
+                <div class="matched-star-card">
+                    <div class="star-avatar" id="star-avatar">🏀</div>
+                    <div class="star-info">
+                        <div class="star-name" id="matched-star-name"></div>
+                        <div class="star-nickname" id="matched-star-nickname"></div>
+                        <div class="star-desc" id="matched-star-desc"></div>
+                    </div>
+                </div>
+
+                <h3>📊 天赋评分</h3>
+                <div class="user-score-bars" id="user-score-bars"></div>
+
+                <h3>💬 专家点评</h3>
+                <div class="user-comments" id="user-comments"></div>
+
+                <div id="user-ai-template" class="user-ai-template hidden">
+                    <h3>✨ AI 专属球员模板</h3>
+                    <div class="matched-star-card ai-history-template">
+                        <div class="star-avatar">⚡</div>
+                        <div class="star-info">
+                            <div class="star-name" id="user-ai-template-name"></div>
+                            <div class="star-nickname" id="user-ai-template-nickname"></div>
+                            <div class="star-desc" id="user-ai-template-desc"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 管理员页面 -->
+    <div id="admin-page" class="page hidden">
+        <div class="admin-container">
+            <h2 class="rankings-title">⚙️ 管理面板</h2>
+            <p class="talent-subtitle" id="admin-subtitle">管理员面板</p>
+
+            <div class="admin-tabs">
+                <button class="admin-tab active" data-tab="admin-users">用户管理</button>
+                <button class="admin-tab" data-tab="admin-submissions">球员申请</button>
+                <button class="admin-tab" data-tab="admin-uploads">上传管理</button>
+                <button class="admin-tab" data-tab="admin-analyzes">分析记录</button>
+            </div>
+
+            <div id="admin-users" class="admin-tab-content">
+                <h3>用户列表</h3>
+                <div class="admin-table-wrapper">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>用户名</th>
+                                <th>邮箱</th>
+                                <th>管理员</th>
+                                <th>分析数</th>
+                                <th>注册时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-users-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="admin-submissions" class="admin-tab-content hidden">
+                <h3>用户提交的新球员</h3>
+                <div class="admin-table-wrapper">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>英文名</th>
+                                <th>中文名</th>
+                                <th>球队</th>
+                                <th>位置</th>
+                                <th>提交者</th>
+                                <th>状态</th>
+                                <th>时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-submissions-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="admin-uploads" class="admin-tab-content hidden">
+                <h3>用户上传的图片</h3>
+                <div class="admin-table-wrapper">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>预览</th>
+                                <th>球员</th>
+                                <th>类型</th>
+                                <th>上传者</th>
+                                <th>状态</th>
+                                <th>时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-uploads-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="admin-analyzes" class="admin-tab-content hidden">
+                <h3>分析记录</h3>
+                <div class="admin-table-wrapper">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>用户</th>
+                                <th>匹配球星</th>
+                                <th>综合评分</th>
+                                <th>时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-analyzes-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <button id="back-from-admin" class="btn-retry">← 返回首页</button>
+        </div>
+    </div>
+
+    <div id="detail-page" class="page hidden">
+        <div class="detail-container">
+            <div class="detail-left">
+                <div class="detail-image-wrapper">
+                    <div id="detail-image-loading" class="image-loading">加载中...</div>
+                    <img id="detail-image" class="detail-image" src="" alt="">
+                </div>
+                <div class="detail-info">
+                    <h2 id="detail-name" class="detail-name"></h2>
+                    <div id="detail-nickname" class="detail-nickname"></div>
+                    <div class="detail-meta">
+                        <div class="meta-item">
+                            <span class="meta-label">球队</span>
+                            <span id="detail-team" class="meta-value"></span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="meta-label">位置</span>
+                            <span id="detail-position" class="meta-value"></span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="meta-label">身高</span>
+                            <span id="detail-height" class="meta-value"></span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="meta-label">体重</span>
+                            <span id="detail-weight" class="meta-value"></span>
+                        </div>
+                    </div>
+                    <div id="detail-profile-summary-wrap" class="detail-honors hidden">
+                        <span class="honors-label">📖 球星介绍</span>
+                        <p id="detail-profile-summary" class="honors-text"></p>
+                    </div>
+                    <div class="detail-honors">
+                        <span class="honors-label">🏆 荣誉</span>
+                        <p id="detail-honors" class="honors-text"></p>
+                    </div>
+                </div>
+            </div>
+            <div class="detail-right">
+                <div class="action-section">
+                    <h3 class="action-title">精彩动作</h3>
+                    <div class="gif-wrapper">
+                        <div id="gif-loading" class="image-loading">加载中...</div>
+                        <img id="detail-gif" class="action-gif" src="" alt="">
+                    </div>
+                    <p id="detail-action-desc" class="action-desc"></p>
+                </div>
+            </div>
+        </div>
+        <div class="detail-footer">
+            <button id="back-btn" class="btn-back">← 返回首页</button>
+        </div>
+    </div>
+
+    <!-- 登录/注册弹窗 -->
+    <div id="auth-modal" class="modal hidden">
+        <div class="modal-overlay" id="auth-overlay"></div>
+        <div class="auth-modal-content">
+            <button class="auth-close" id="auth-close">&times;</button>
+            <h2 id="auth-title">登录</h2>
+
+            <!-- 登录表单 -->
+            <form id="login-form" class="auth-form">
+                <div class="form-group">
+                    <label>用户名</label>
+                    <input type="text" id="login-username" placeholder="输入用户名" required>
+                </div>
+                <div class="form-group">
+                    <label>密码</label>
+                    <input type="password" id="login-password" placeholder="输入密码" required>
+                </div>
+                <button type="submit" class="btn-submit">登录</button>
+                <p class="auth-switch">
+                    还没有账号？<a href="#" id="switch-to-register">注册</a>
+                </p>
+                <p id="auth-error" class="auth-error hidden"></p>
+            </form>
+
+            <!-- 注册表单 -->
+            <form id="register-form" class="auth-form hidden">
+                <div class="form-group">
+                    <label>用户名</label>
+                    <input type="text" id="reg-username" placeholder="2-20个字符" required>
+                </div>
+                <div class="form-group">
+                    <label>邮箱（可选）</label>
+                    <input type="email" id="reg-email" placeholder="用于找回密码">
+                </div>
+                <div class="form-group">
+                    <label>密码</label>
+                    <input type="password" id="reg-password" placeholder="至少8个字符" minlength="8" required>
+                </div>
+                <button type="submit" class="btn-submit">注册</button>
+                <p class="auth-switch">
+                    已有账号？<a href="#" id="switch-to-login">登录</a>
+                </p>
+                <p id="reg-error" class="auth-error hidden"></p>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/cloud.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>

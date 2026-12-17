@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>贡献球星图片</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/contribute.css">
+</head>
+<body>
+    <nav class="main-nav">
+        <a href="index.html#home" class="nav-link-btn">球星资料库</a>
+        <a href="index.html#talent" class="nav-link-btn">天赋分析</a>
+        <a href="index.html#rankings" class="nav-link-btn">排行榜</a>
+        <a href="index.html#rules" class="nav-link-btn">规则介绍</a>
+        <a href="index.html#gallery" class="nav-link-btn">回忆图库</a>
+        <a href="image-search.html" class="nav-link-btn">图片搜索</a>
+        <a href="contribute.html" class="nav-link-btn active">贡献图片</a>
+        <button id="admin-nav-btn" class="nav-btn hidden">管理</button>
+        <div class="nav-auth">
+            <button id="login-btn" class="nav-link-btn">登录</button>
+            <div id="user-info" class="user-info hidden">
+                <span id="user-display" class="user-display"></span>
+                <button id="logout-btn" class="nav-link-btn">退出</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="contribute-container">
+        <header class="contribute-header">
+            <h1>📸 贡献球星图片</h1>
+            <p class="subtitle">帮助完善球星资料库，上传缺失的图片</p>
+        </header>
+
+        <div class="upload-section">
+            <div class="upload-title-row">
+                <div>
+                    <h3>⬆️ 本地上传图片</h3>
+                    <p>电脑选择文件，手机可以从相册选择或直接拍照。</p>
+                </div>
+                <span class="review-badge">管理员审核后生效</span>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="player-select-upload">选择球星</label>
+                    <select id="player-select-upload">
+                        <option value="">-- 请选择 --</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="image-type-upload">图片类型</label>
+                    <select id="image-type-upload">
+                        <option value="profile">资料库头像</option>
+                        <option value="action">动作图片 / GIF</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="file-upload-area" id="drop-zone">
+                <input type="file" id="file-input" accept="image/jpeg,image/png,image/gif,image/webp" hidden>
+                <div class="upload-placeholder">
+                    <span class="icon">📁</span>
+                    <p>点击选择本地图片，电脑也可以拖到这里</p>
+                    <p class="hint">支持 JPG、PNG、GIF、WebP，最大 5MB</p>
+                </div>
+            </div>
+
+            <div class="mobile-upload-actions">
+                <button type="button" id="choose-file-btn" class="btn-secondary">🖼️ 从相册或文件选择</button>
+                <button type="button" id="camera-btn" class="btn-secondary">📷 直接拍照</button>
+                <input type="file" id="camera-input" accept="image/*" capture="environment" hidden>
+            </div>
+
+            <div class="file-preview" id="file-preview">
+                <img id="file-preview-img" src="" alt="待上传图片预览">
+                <button type="button" id="remove-file" class="btn-remove">✕ 移除</button>
+            </div>
+
+            <div id="upload-status" class="upload-status hidden"></div>
+            <button id="upload-btn" class="btn-submit" disabled>提交审核</button>
+
+            <div class="review-flow">
+                <div><span>1</span><p>选择球星和图片</p></div>
+                <div><span>2</span><p>上传后等待审核</p></div>
+                <div><span>3</span><p>管理员采用后自动更新资料库</p></div>
+            </div>
+        </div>
+
+        <div class="upload-section player-contribution-section">
+            <div class="upload-title-row">
+                <div>
+                    <h3>⭐ 贡献新球星</h3>
+                    <p>填写你确定的信息，其余介绍和视觉素材会在管理员审核通过时由 AI 补全。</p>
+                </div>
+                <span class="ai-fill-badge">AI 自动完善</span>
+            </div>
+
+            <form id="player-contribution-form">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="new-player-name">球星英文名或常用名 <span class="required">*</span></label>
+                        <input id="new-player-name" name="name" type="text" maxlength="80" placeholder="例如：Austin Reaves" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="new-player-name-cn">中文名</label>
+                        <input id="new-player-name-cn" name="nameCn" type="text" maxlength="40" placeholder="例如：奥斯汀·里夫斯">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="new-player-team">球队</label>
+                        <input id="new-player-team" name="team" type="text" maxlength="80" placeholder="知道就填写">
+                    </div>
+                    <div class="form-group">
+                        <label for="new-player-position">位置</label>
+                        <select id="new-player-position" name="position">
+                            <option value="">交给 AI 判断</option>
+                            <option value="PG">控球后卫 PG</option>
+                            <option value="SG">得分后卫 SG</option>
+                            <option value="SF">小前锋 SF</option>
+                            <option value="PF">大前锋 PF</option>
+                            <option value="C">中锋 C</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="new-player-note">补充说明</label>
+                    <textarea id="new-player-note" name="actionDescription" maxlength="500" rows="4" placeholder="可以写球队、打法、代表比赛等，留空也可以。"></textarea>
+                </div>
+                <div id="player-submit-status" class="upload-status hidden"></div>
+                <button id="player-submit-btn" type="submit" class="btn-submit">提交球星审核</button>
+            </form>
+        </div>
+
+        <div id="result-modal" class="modal hidden">
+            <div class="modal-content">
+                <h3 id="modal-title">提交成功</h3>
+                <div id="modal-body"></div>
+                <button id="modal-close" class="btn-primary">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 登录/注册弹窗 -->
+    <div id="auth-modal" class="modal hidden">
+        <div class="modal-overlay" id="auth-overlay"></div>
+        <div class="auth-modal-content">
+            <button class="auth-close" id="auth-close">&times;</button>
+            <h2 id="auth-title">登录</h2>
+
+            <!-- 登录表单 -->
+            <form id="login-form" class="auth-form">
+                <div class="form-group">
+                    <label>用户名</label>
+                    <input type="text" id="login-username" placeholder="输入用户名" required>
+                </div>
+                <div class="form-group">
+                    <label>密码</label>
+                    <input type="password" id="login-password" placeholder="输入密码" required>
+                </div>
+                <button type="submit" class="btn-submit">登录</button>
+                <p class="auth-switch">
+                    还没有账号？<a href="#" id="switch-to-register">注册</a>
+                </p>
+                <p id="auth-error" class="auth-error hidden"></p>
+            </form>
+
+            <!-- 注册表单 -->
+            <form id="register-form" class="auth-form hidden">
+                <div class="form-group">
+                    <label>用户名</label>
+                    <input type="text" id="reg-username" placeholder="2-20个字符" required>
+                </div>
+                <div class="form-group">
+                    <label>邮箱（可选）</label>
+                    <input type="email" id="reg-email" placeholder="用于找回密码">
+                </div>
+                <div class="form-group">
+                    <label>密码</label>
+                    <input type="password" id="reg-password" placeholder="至少8个字符" minlength="8" required>
+                </div>
+                <button type="submit" class="btn-submit">注册</button>
+                <p class="auth-switch">
+                    已有账号？<a href="#" id="switch-to-login">登录</a>
+                </p>
+                <p id="reg-error" class="auth-error hidden"></p>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/cloud.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/contribute.js"></script>
+</body>
+</html>
