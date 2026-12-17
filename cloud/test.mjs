@@ -9,6 +9,13 @@ test('database locks records, imports once and changes a player only on approval
   t.after(() => db.close())
   await db.exec('create role anon; create role authenticated; create role service_role bypassrls;')
   await db.exec(fs.existsSync(schema) ? fs.readFileSync(schema,'utf8') : '')
+  await db.exec("insert into ball_game_photos(title,file_path) values ('old','old.png')")
+  const upgrade=fs.readFileSync(new URL('review.sql',import.meta.url),'utf8')
+  await db.exec(upgrade)
+  await db.exec("insert into ball_game_photos(title,file_path) values ('new','new.png')")
+  await db.exec(upgrade)
+  assert.deepEqual((await db.query('select status from ball_game_photos order by id')).rows,
+    [{status:'approved'},{status:'pending'}])
   const q = async (sql, args=[]) => (await db.query(sql,args)).rows
   const tables = await q("select tablename from pg_tables where schemaname='public' and rowsecurity")
   assert.ok(tables.some(x => x.tablename === 'ball_users'))
@@ -25,6 +32,11 @@ test('database locks records, imports once and changes a player only on approval
   await q('select ball_approve_image(1)')
   assert.equal(await image(), 'cloud:test.jpg')
   assert.equal((await q('select ball_approve_image(1) result'))[0].result,null)
+  await q("select ball_publish_image(2,'profileImage','cloud:stale.jpg','images/stale.jpg')")
+  assert.equal(await image(),'cloud:test.jpg')
+  await q("select ball_publish_image(2,'profileImage','cloud:test.jpg','images/test.jpg')")
+  assert.equal(await image(),'images/test.jpg')
+  assert.equal((await q("select file_path from ball_image_uploads"))[0].file_path,'images/test.jpg')
   const data = {nickname:'guard',height:175,weight:70,position:'PG',playStyle:['投射']}
   const result = {scores:{shooting:91},totalScore:80,matchedStar:'Tester'}
   await q('select ball_analyze(1,$1,$2)',[JSON.stringify(data),JSON.stringify(result)])

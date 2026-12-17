@@ -160,6 +160,11 @@ def init_db():
         )
     """)
 
+    # 保留升级前已经公开的照片
+    if 'status' not in {row[1] for row in cursor.execute("PRAGMA table_info(game_photos)")}:
+        cursor.execute("ALTER TABLE game_photos ADD COLUMN status TEXT NOT NULL DEFAULT 'pending'")
+        cursor.execute("UPDATE game_photos SET status='approved'")
+
     # 球员提交审核表
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS player_submissions (
@@ -653,8 +658,8 @@ def save_game_photo(title, game_date, location, description, file_path, original
     cursor = conn.cursor()
     cursor.execute("""
         INSERT INTO game_photos
-        (title, game_date, location, description, file_path, original_name, uploaded_by)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        (title, game_date, location, description, file_path, original_name, uploaded_by, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')
     """, (title, game_date, location, description, file_path, original_name, uploaded_by))
     photo_id = cursor.lastrowid
     conn.commit()
@@ -662,7 +667,7 @@ def save_game_photo(title, game_date, location, description, file_path, original
     return photo_id
 
 
-def get_game_photos(limit=60):
+def get_game_photos(limit=60, status='approved'):
     """获取回忆图库，优先按球局日期、再按上传时间倒序展示。"""
     conn = get_db()
     cursor = conn.cursor()
@@ -670,14 +675,35 @@ def get_game_photos(limit=60):
         SELECT gp.id, gp.title, gp.game_date, gp.location, gp.description,
                gp.file_path, gp.created_at, u.username AS uploaded_by_name
         FROM game_photos gp
-        JOIN users u ON u.id = gp.uploaded_by
+        LEFT JOIN users u ON u.id = gp.uploaded_by
+        WHERE gp.status = ?
         ORDER BY COALESCE(NULLIF(gp.game_date, ''), DATE(gp.created_at)) DESC,
                  gp.created_at DESC
         LIMIT ?
-    """, (limit,))
+    """, (status, limit))
     rows = cursor.fetchall()
     conn.close()
     return [dict(row) for row in rows]
+
+def review_game_photo(photo_id, status):
+    conn = get_db()
+    try:
+        with conn:
+            row = conn.execute("""
+                UPDATE game_photos SET status=? WHERE id=? AND status='pending'
+                RETURNING file_path
+            """, (status, photo_id)).fetchone()
+            return row['file_path'] if row else None
+    finally:
+        conn.close()
+
+def game_photo_status(path):
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT status FROM game_photos WHERE file_path=? COLLATE NOCASE", (path,)).fetchone()
+        return row['status'] if row else None
+    finally:
+        conn.close()
 
 # ── 球员提交审核 ──────────────────────────────────────
 

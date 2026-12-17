@@ -39,7 +39,7 @@ export function media(api,requireUser,limiter){
       profileImage:signed(info.profileImage),actionGif:signed(info.actionGif)}))})
   })
   api.get('/gallery',async(req,res)=>{
-    const photos=await listed('ball_game_photos?select=title,game_date,location,description,file_path,ball_users(username)&order=id.desc&limit=100')
+    const photos=await listed('ball_game_photos?status=eq.approved&select=title,game_date,location,description,file_path,ball_users(username)&order=id.desc&limit=100')
     res.json({success:true,photos})
   })
   api.post('/gallery',requireUser,limiter,parse,async(req,res)=>{
@@ -47,9 +47,24 @@ export function media(api,requireUser,limiter){
     if(!title)fail('请填写标题')
     if(date&&(!/^\d{4}-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date))||
       new Date(date).toISOString().slice(0,10)!==date||date>new Date(Date.now()+28800000).toISOString().slice(0,10)))fail('日期不正确')
-    const r=await save(req,'ball_game_photos',{title,game_date:date||null,location:field(req.body.location),description:field(req.body.description,500)})
-    res.status(201).json({success:true,photoId:r.id})
+    const r=await save(req,'ball_game_photos',{title,status:'pending',game_date:date||null,location:field(req.body.location),description:field(req.body.description,500)})
+    res.status(201).json({success:true,photoId:r.id,status:'pending'})
   })
+  api.get('/admin/gallery',async(req,res)=>{
+    const photos=await listed('ball_game_photos?status=eq.pending&select=id,title,game_date,location,description,file_path,ball_users(username)&order=id.asc&limit=100')
+    res.json({success:true,photos})
+  })
+  for(const [action,status] of [['approve','approved'],['reject','rejected']]){
+    api.post('/admin/gallery/:id/'+action,async(req,res)=>{
+      const [row]=await rest('ball_game_photos?status=eq.pending&id=eq.'+req.params.id,'PATCH',{status})
+      if(!row)fail('照片不存在或已经审核',409)
+      if(status==='rejected'&&row.file_path.startsWith('cloud:')){
+        try{await remove(row.file_path.slice(6))}
+        catch{return res.json({success:true,warning:'已拒绝，云端原图清理失败'})}
+      }
+      res.json({success:true})
+    })
+  }
   api.post('/images/upload',requireUser,limiter,parse,async(req,res)=>{
     const id=Number(req.body?.playerId),type=req.body?.imageType
     if(!Number.isSafeInteger(id)||!['profile','action'].includes(type))fail('图片类型或球员错误')

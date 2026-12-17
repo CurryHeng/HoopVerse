@@ -21,6 +21,22 @@ if (location.hostname === 'basketball.curry.xin') {
     }
 }
 
+async function fetchPlayers() {
+    try {
+        const response = await fetch((window.API_BASE || '') + '/api/players', {signal: AbortSignal.timeout(8000)});
+        if (!response.ok) throw new Error('无法加载云端资料');
+        const result = await response.json();
+        if (!result.success || !Array.isArray(result.data)) throw new Error('球星资料格式错误');
+        return result.data;
+    } catch (error) {
+        const response = await fetch('data/players.json');
+        if (!response.ok) throw error;
+        const players = await response.json();
+        if (!Array.isArray(players)) throw error;
+        return players;
+    }
+}
+
 function mediaSrc(path) {
     if (typeof path !== 'string') return '';
     if (/^https:\/\//i.test(path)) return path;

@@ -5,6 +5,7 @@ import {auth,requireUser} from './auth.js'
 import {fail} from './talent.js'
 import {reports} from './reports.js'
 import {media} from './media.js'
+import {publications} from './publications.js'
 import {probeSchool} from './coach.js'
 
 export const app=express()
@@ -55,6 +56,7 @@ api.param('id',(req,res,next,id)=>{
 })
 reports(api,requireUser,throttle(12))
 media(api,requireUser,throttle(15))
+publications(api,throttle(30))
 app.use('/api',api)
 app.use((req,res)=>res.status(404).json({error:'找不到接口'}))
 app.use((err,req,res,next)=>{

@@ -165,9 +165,20 @@ def index():
 @app.route('/<path:filename>')
 def static_files(filename):
     """托管前端静态文件（js/css/images/data）"""
-    if filename.startswith('api/'):
+    if not re.fullmatch(
+        r'(?:index|contribute|image[-_]search)\.html|data/players\.json|'
+        r'css/[\w-]+\.css|js/[\w-]+\.js|(?:images|gifs)/[\w-]+\.(?:png|jpe?g|webp|gif|svg)|'
+        r'uploads/[\w-]+\.(?:png|jpe?g|webp|gif)', filename, re.IGNORECASE
+    ):
         return jsonify({'error': 'not found'}), 404
     filepath = os.path.join(ROOT_DIR, filename)
+    if re.fullmatch(r'uploads/game_\d+_[0-9a-f]{32}\.\w+', filename, re.IGNORECASE):
+        status = db.game_photo_status('/' + filename)
+        if status == 'approved' or (status == 'pending' and not isinstance(require_admin(), tuple)):
+            response = send_from_directory(ROOT_DIR, filename)
+            response.headers['Cache-Control'] = 'private, no-store'
+            return response
+        return jsonify({'error': 'not found'}), 404
     if os.path.exists(filepath) and os.path.isfile(filepath):
         return send_from_directory(ROOT_DIR, filename)
     return jsonify({'error': 'not found'}), 404
@@ -479,7 +490,8 @@ def gallery_upload():
         )
         return jsonify({
             'success': True,
-            'message': '照片已加入回忆图库',
+            'message': '照片已提交，等待管理员审核',
+            'status': 'pending',
             'photoId': photo_id,
         }), 201
     except Exception:
@@ -487,6 +499,34 @@ def gallery_upload():
             os.remove(filepath)
         app.logger.exception('上传回忆照片失败')
         return jsonify({'error': '照片保存失败'}), 500
+
+
+@app.get('/api/admin/gallery')
+def admin_gallery():
+    resp = require_admin()
+    if isinstance(resp, tuple):
+        return resp
+    return jsonify(success=True, photos=get_game_photos(100, 'pending'))
+
+
+@app.post('/api/admin/gallery/<int:photo_id>/<action>')
+def admin_review_photo(photo_id, action):
+    resp = require_admin()
+    if isinstance(resp, tuple):
+        return resp
+    if action not in ('approve', 'reject'):
+        return jsonify(error='无效操作'), 400
+    path = db.review_game_photo(photo_id, 'approved' if action == 'approve' else 'rejected')
+    if not path:
+        return jsonify(error='照片不存在或已经审核'), 409
+    if action == 'reject' and re.fullmatch(r'/uploads/game_[\w-]+\.\w+', path):
+        try:
+            os.remove(os.path.join(UPLOAD_FOLDER, os.path.basename(path)))
+        except FileNotFoundError:
+            pass
+        except OSError:
+            return jsonify(success=True, warning='已拒绝，原图清理失败')
+    return jsonify(success=True)
 
 
 @app.route('/api/duel/compare', methods=['POST', 'OPTIONS'])

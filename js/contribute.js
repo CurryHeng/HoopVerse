@@ -19,10 +19,7 @@ class ContributionManager {
     async loadPlayers() {
         const select = document.getElementById('player-select-upload');
         try {
-            const response = await fetch(`${API_BASE}/api/players`);
-            const result = await response.json();
-            if (!response.ok || !result.success) throw new Error(result.error || '加载失败');
-            this.players = result.data;
+            this.players = await fetchPlayers();
             select.replaceChildren(new Option('-- 请选择 --', ''));
             this.players.forEach(player => {
                 select.appendChild(new Option(

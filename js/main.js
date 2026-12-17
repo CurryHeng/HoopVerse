@@ -170,6 +170,7 @@ document.getElementById('register-form').addEventListener('submit', async (e) =>
 });
 
 document.getElementById('logout-btn').addEventListener('click', () => {
+    clearPhotoReviews();
     currentUser = null;
     clearToken();
     updateAuthUI();
@@ -188,6 +189,7 @@ async function loadAdminData() {
     loadAdminUploads();
     loadAdminAnalyzes();
     loadAdminSubmissions();
+    refreshReviewTab();
 }
 
 async function loadAdminUsers() {
@@ -327,6 +329,7 @@ async function approveSubmission(subId) {
     if (data.success) {
         alert('已通过！' + (data.message || ''));
         loadAdminSubmissions();
+        loadPlayers();
     } else {
         alert('操作失败：' + (data.error || '未知错误'));
     }
@@ -380,6 +383,8 @@ document.querySelectorAll('.admin-tab').forEach(tab => {
         document.querySelectorAll('.admin-tab-content').forEach(c => c.classList.add('hidden'));
         tab.classList.add('active');
         document.getElementById(tab.dataset.tab).classList.remove('hidden');
+        window.scrollTo(0, 0);
+        refreshReviewTab();
     });
 });
 
@@ -456,7 +461,9 @@ function switchPage(page) {
         galleryPage.classList.remove('hidden');
         loadGallery();
     } else if (page === 'admin') {
+        if (!currentUser?.isAdmin) return switchPage('home');
         adminPage.classList.remove('hidden');
+        window.scrollTo(0, 0);
         loadAdminData();
     }
 }
@@ -475,7 +482,7 @@ function createMemoryCard(photo) {
 
     const image = document.createElement('img');
     image.className = 'memory-card-image';
-    image.src = mediaSrc(photo.file_path);
+    if (photo.file_path) image.src = mediaSrc(photo.file_path);
     image.alt = photo.title;
     image.loading = 'lazy';
 
@@ -614,29 +621,25 @@ function setupGallery() {
                 throw new Error(result.error || '上传失败');
             }
 
-            setGalleryMessage('上传成功，这一刻已经收藏好了。', 'success');
+            setGalleryMessage('已提交审核，管理员通过后照片会出现在回忆图库。', 'success');
             form.reset();
             preview.removeAttribute('src');
             preview.classList.add('hidden');
             fileLabel.textContent = '点击选择照片';
-            await loadGallery();
         } catch (error) {
             setGalleryMessage(error.message || '上传失败，请稍后再试', 'error');
         } finally {
             submit.disabled = false;
-            submit.textContent = '保存到回忆图库';
+            submit.textContent = '提交照片审核';
         }
     });
 }
 
 async function loadPlayers() {
     try {
-        const response = await fetch(`${API_BASE}/api/players`);
-        if (!response.ok) throw new Error('无法加载数据');
-        const result = await response.json();
-        if (!result.success) throw new Error('数据加载失败');
+        const data = await fetchPlayers();
         // 静态素材跟随页面，投稿图片保留云存储签名地址。
-        players = result.data.map(p => ({
+        players = data.map(p => ({
             ...p,
             profileImage: mediaSrc(p.profileImage),
             actionGif: mediaSrc(p.actionGif)

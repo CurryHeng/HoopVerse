@@ -133,6 +133,12 @@ class ApiTestCase(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 401)
 
+    def test_static_route_does_not_expose_review_database_or_credentials(self):
+        for path in [".env", "data/basketball.db"]:
+            (self.test_root / path).write_text("private", encoding="utf-8")
+            with self.client.get("/" + path) as response:
+                self.assertEqual(response.status_code, 404)
+
     def test_gallery_upload_and_list(self):
         response = self.client.post(
             "/api/gallery",
@@ -147,13 +153,35 @@ class ApiTestCase(unittest.TestCase):
             content_type="multipart/form-data",
         )
         self.assertEqual(response.status_code, 201)
-
+        photo_id = response.get_json()["photoId"]
+        self.assertEqual(self.client.get("/api/gallery").get_json()["photos"], [])
+        review = f"/api/admin/gallery/{photo_id}/approve"
+        self.assertEqual(self.client.post(review, headers=self.headers).status_code, 403)
+        database.set_user_admin(self.user_id, True)
+        pending = self.client.get("/api/admin/gallery", headers=self.headers).get_json()["photos"]
+        self.assertEqual(pending[0]["title"], "周末球局")
+        self.assertEqual(self.client.get(pending[0]["file_path"]).status_code, 404)
+        with self.client.get(pending[0]["file_path"], headers=self.headers) as preview:
+            self.assertEqual(preview.status_code, 200)
+        self.assertEqual(self.client.post(review, headers=self.headers).status_code, 200)
+        self.assertEqual(self.client.post(review, headers=self.headers).status_code, 409)
         response = self.client.get("/api/gallery")
         self.assertEqual(response.status_code, 200)
         photos = response.get_json()["photos"]
         self.assertEqual(len(photos), 1)
         self.assertEqual(photos[0]["title"], "周末球局")
         self.assertEqual(photos[0]["uploaded_by_name"], "tester")
+        with self.client.get(photos[0]["file_path"]) as public:
+            self.assertEqual(public.status_code, 200)
+
+    def test_gallery_rejection_never_becomes_public(self):
+        database.set_user_admin(self.user_id, True)
+        database.save_game_photo("test", "", "", "", "/uploads/game_test.png", "", self.user_id)
+        result = self.client.post("/api/admin/gallery/1/reject", headers=self.headers)
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(self.client.get("/api/gallery").get_json()["photos"], [])
+        self.assertEqual(self.client.get("/api/admin/gallery", headers=self.headers).get_json()["photos"], [])
+        self.assertEqual(self.client.post("/api/admin/gallery/1/approve", headers=self.headers).status_code, 409)
 
     def test_admin_approved_image_updates_player_and_cache_version(self):
         database.set_user_admin(self.user_id, True)
