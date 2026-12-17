@@ -1,319 +1,100 @@
-# 篮球球星资料库 + 天赋分析系统
+<h1 align="center">🏀 HoopVerse</h1>
 
-一个完整的篮球球星资料库，包含球星展示、天赋分析、图片搜索等功能。
+<p align="center">一个为篮球爱好者和身边球友打造的篮球社区。查球星、比打法，也把每次一起打球的瞬间存下来。</p>
 
-[在线演示](https://curryheng.github.io/basketball/) | [贡献指南](./CONTRIBUTING.md) | [部署指南](./DEPLOY.md)
+<p align="center">
+  <a href="https://basketball.curry.xin/"><strong>访问 HoopVerse</strong></a> ·
+  <a href="https://basketball.curry.xin/#talent">天赋分析</a> ·
+  <a href="https://basketball.curry.xin/#gallery">回忆图库</a> ·
+  <a href="https://basketball.curry.xin/contribute.html">贡献球星与图片</a>
+</p>
 
----
+## 在 HoopVerse 能做什么？
 
-## ✨ 功能特性
+- **查球星**：用姓名或昵称搜索，按球队筛选，查看球员资料、荣誉和招牌动作。也可以在[图片搜索](https://basketball.curry.xin/image-search.html)里找素材。
+- **找自己的球星模板**：登录后填写身高、体重、弹跳和打法偏好，查看投射、速度、球商、运球、防守五项评分，以及现役球星模板和趣味模板。
+- **和球友比一比**：在[排行榜](https://basketball.curry.xin/#rankings)查看评分详情，切换到「最佳阵容」看看每个位置的上榜球员。评分用于娱乐和交流，不代表真实比赛水平。
+- **记录一场球**：开打前用[规则介绍](https://basketball.curry.xin/#rules)约定比分、犯规和球权；赛后从手机或电脑上传合照，写下日期、地点和当场的故事。
 
-| 功能 | 说明 |
-|------|------|
-| 🏀 球星资料库 | 30+ NBA球星详细资料，支持搜索筛选 |
-| 🔍 图片搜索 | 从Unsplash等图库搜索下载球星图片 |
-| 📊 天赋分析 | 输入身体数据，匹配NBA球星模板 |
-| 🏆 排行榜 | 天赋评分排行，点击查看详情 |
-| 🤝 贡献图片 | 支持用户上传贡献球星图片 |
+> **关于 AI**：基础评分和球星匹配按规则计算，不依赖大模型。线上暂未启用学校 AI 服务。接入可用的模型后，可选择生成个性化解读、训练建议和专属球员模板。
 
----
+## 照片发到哪里？
 
-## 项目结构
+| 想做的事 | 入口 | 发布方式 |
+| --- | --- | --- |
+| 分享球友合照、比赛瞬间 | 回忆图库 | 登录上传后访客即可查看，请先征得出镜者同意 |
+| 补充球星头像或动作图 | 贡献图片 → 本地上传图片 | 选择球星和图片类型，管理员采纳后同步到资料库 |
+| 添加资料库里还没有的球星 | 贡献图片 → 贡献新球星 | 提交已知资料，审核通过后收录，缺少的图片可以后补 |
 
-```
-baskertball/
-├── index.html              # 前端主页面
-├── css/style.css           # 样式文件
-├── js/main.js              # 前端逻辑
-├── data/players.json       # 球星数据
-├── images/                 # 球星头像
-├── gifs/                   # 动作GIF
-├── app.py                  # Flask后端入口
-├── backend/
-│   ├── database.py         # 数据库模型
-│   ├── talent_analyzer.py  # 天赋分析逻辑
-│   └── config/
-│       └── matching_rules.py  # 匹配规则配置
-└── requirements.txt        # Python依赖
-```
+图片支持 JPG、PNG、GIF 和 WebP，单张不超过 5 MB。请只上传有权分享的内容。
 
----
+## 本地运行
 
-## 快速启动（前端静态页面）
+本地使用 Python 和 Flask，同时提供网页与 API。只体验网站可以直接访问[正式站](https://basketball.curry.xin/)，无需安装任何依赖。
+
+### 1. 获取源码
 
 ```bash
-# 方式一：直接用浏览器打开（部分功能受限）
-# 双击 index.html 即可浏览球星资料
-
-# 方式二：Live Server（推荐，可完整使用搜索筛选）
-# VS Code 中右键 index.html → Open with Live Server
+git clone https://github.com/CurryHeng/HoopVerse.git
+cd HoopVerse
 ```
 
-## 天赋分析（需要后端）
+### 2. 启动开发服务
 
-天赋分析和排行榜功能需要 Flask 后端支持：
+推荐 Python 3.11。以下两组选一组即可，不需要额外启动 Live Server。
+
+**Windows · PowerShell**
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m flask --app app run --host 127.0.0.1 --port 5000
+```
+
+**macOS / Linux**
 
 ```bash
-pip install -r requirements.txt
-python app.py
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m flask --app app run --host 127.0.0.1 --port 5000
 ```
 
-然后在浏览器访问 http://127.0.0.1:5000 （后端 API 地址），并在 `js/main.js` 中配置后端地址。
+打开 [http://127.0.0.1:5000](http://127.0.0.1:5000)，注册一个本地账号即可尝试评分和上传。按 `Ctrl+C` 停止服务。
 
----
+如果端口已被占用，把启动命令中的 `--port 5000` 改为 `--port 5001`，然后访问 [http://127.0.0.1:5001](http://127.0.0.1:5001)。
 
-## GitHub Pages 部署（免费）
+首次启动会创建 `data/basketball.db`。**本地账号、评分和照片与正式站相互独立**，无需配置云端凭据或 AI 密钥。开发服务仅供本机使用，请勿将项目根目录暴露到公网。
 
-1. 打开 GitHub 仓库 `CurryHeng/basketballtest`
-2. 进入 **Settings** → **Pages**
-3. **Source** 选 **Deploy from branch**
-4. **Branch** 选 `master`，目录选 `/ (root)`
-5. 点击 **Save**
+## 项目结构与部署
 
-等 1-2 分钟，访问 `https://curryheng.github.io/basketballtest/` 即可看到线上页面。
+| 组件 | 本地开发 | 正式站 |
+| --- | --- | --- |
+| 前端 | Flask 提供 HTML、CSS 和原生 JavaScript | GitHub Pages，发布分支为 `gh-pages` |
+| API | [app.py](./app.py) 和 [backend/](./backend/) | 腾讯云 CloudBase HTTP 云函数，[Node.js + Express](./cloud/api/) |
+| 数据 | SQLite、[球星初始资料](./data/players.json) | PostgreSQL，见[表结构与审核逻辑](./cloud/schema.sql) |
+| 图片 | `images/`、`gifs/` 和本地 `uploads/` | 静态素材随前端发布，用户上传内容存入私有云存储 |
 
-> 天赋分析功能需要部署 Render 后端后才能使用，详见 [部署指南](./DEPLOY.md)。
+- **修改页面**：从 [index.html](./index.html)、[css/](./css/) 和 [js/](./js/) 入手。[js/cloud.js](./js/cloud.js) 负责选择线上 API 地址。
+- **调整匹配规则**：本地使用 [matching_rules.py](./backend/config/matching_rules.py)，云端使用 [rules.json](./cloud/api/rules.json)。修改后请分别验证两端结果。
+- **发布更新**：`master` 保存源码。推送源码不会自动更新正式站。前端用 `node cloud/pages.mjs` 构建，仅发布输出目录；后端单独部署云函数。详见[线上维护指南](./cloud/README.md)。
 
-# 3. 打开前端（另一个终端，用 Live Server 或直接双击 index.html）
-#    或使用 Vercel CLI: vercel dev
-```
+## 运行测试
 
----
-
-## 部署架构
-
-```
-用户浏览器 → Vercel（前端静态页面）
-                ↓ 代理 /api/* 请求
-              Render（Flask 后端 API）
-```
-
-## Vercel（前端）
-
-1. 访问 https://vercel.com 用 GitHub 登录
-2. **Add New Project** → 导入 `CurryHeng/basketballtest`
-3. 框架选 **Other**，Vercel 会自动识别静态文件
-4. 点击 **Deploy**，几秒后获得 `https://basketballtest.vercel.app`
-
-> 已配置 `vercel.json`，Vercel 会自动把 `/api/*` 请求转发到 Render 后端。
-
-## Render（后端）
-
-1. 访问 https://dashboard.render.com  → **New +** → **Web Service**
-2. 连接仓库 `CurryHeng/basketballtest`
-3. 配置：
-
-| 配置项 | 值 |
-|--------|-----|
-| Name | `basketball-api` |
-| Environment | `Python 3` |
-| Build Command | `pip install -r requirements.txt` |
-| Start Command | `gunicorn app:app` |
-| Plan | **Free** |
-
-4. 创建完成后，把 `vercel.json` 里的 `https://basketball-api.onrender.com` 替换成你实际的 Render 地址
-
-> Render 免费版闲置 15 分钟会休眠，再次访问会延迟几秒唤醒
-
-## 以后加功能
+在仓库根目录执行。Python 测试请使用上面创建的虚拟环境；Windows 可将 `python` 换成 `.\.venv\Scripts\python.exe`。
 
 ```bash
-git add .
-git commit -m "加了新功能"
-git push          # GitHub 收到推送
-                  # Vercel 自动重新部署前端
-                  # Render 自动重新部署后端
+python -m unittest discover -s tests -q
 ```
 
----
+云端代码的本地测试使用 Node.js 24 和 npm，不需要连接线上数据库。
 
-## API 接口说明
-
-### 1. 天赋分析接口
-
-**POST** `/api/analyze`
-
-请求示例：
-```json
-{
-    "nickname": "小飞侠",
-    "height": 185,
-    "weight": 78,
-    "armSpan": 190,
-    "verticalJump": 70,
-    "runningJump": 85,
-    "position": "SG",
-    "playStyle": ["投射", "突破"]
-}
-```
-
-响应示例：
-```json
-{
-    "success": true,
-    "userId": 1,
-    "result": {
-        "matchedStar": "Kyrie Irving",
-        "matchedStarActive": {
-            "name": "Kyrie Irving",
-            "nickname": "德鲁大叔",
-            "description": "史诗级运球过人，德鲁大叔的街球艺术！"
-        },
-        "matchedStarFun": {
-            "name": "花式运球王",
-            "nickname": "街球手",
-            "description": "动作花里胡哨，效果嘛...懂的都懂！"
-        },
-        "scores": {
-            "shooting": 88,
-            "speed": 90,
-            "iq": 82,
-            "handling": 95,
-            "defense": 70
-        },
-        "comments": {
-            "shooting": "投射能力在线，继续磨练能成大器！",
-            "overall": "潜力股！综合评分 85.0，野球场称霸指日可待！"
-        }
-    }
-}
-```
-
-### 2. 排行榜接口
-
-**GET** `/api/rankings?limit=10`
-
-### 3. 用户列表接口
-
-**GET** `/api/users`
-
-### 4. 用户历史接口
-
-**GET** `/api/history/<user_id>`
-
-### 5. 预留接口
-
-- **POST** `/api/video/upload` - 视频上传（预留）
-- **POST** `/api/duel/compare` - 双人对比（预留）
-
----
-
-## 自定义配置
-
-### 修改匹配规则
-
-编辑 `backend/config/matching_rules.py`：
-
-```python
-# 添加新的球星模板
-STAR_TEMPLATES_ACTIVE.append({
-    "name": "新球星",
-    "nickname": "绰号",
-    "position": "PG",
-    "height_range": (175, 195),
-    "weight_range": (70, 95),
-    "play_style": ["投射", "突破"],
-    "scores": {"shooting": 90, "speed": 85, ...},
-    "description": "描述文案"
-})
-
-# 修改评价文案
-TALENT_COMMENTS["shooting"]["high"] = "新的文案..."
-```
-
-### 修改评分权重
-
-```python
-SCORING_WEIGHTS = {
-    "height": 0.15,
-    "weight": 0.10,
-    "arm_span": 0.15,
-    "vertical_jump": 0.20,
-    "running_jump": 0.20,
-    "play_style_match": 0.20
-}
-```
-
----
-
-## 前后端对接（已同域）
-
-前后端已通过 Flask 静态文件服务整合，`js/main.js` 中的 `API_BASE` 为空字符串，开发和生产环境均无需修改。
-
----
-
-## 后期迭代预留
-
-### 1. 组队功能
-
-预留数据库表：
-```sql
-CREATE TABLE teams (
-    id INTEGER PRIMARY KEY,
-    name TEXT,
-    members TEXT,  -- JSON格式存储成员ID
-    created_at TIMESTAMP
-);
-```
-
-预留接口：
-- `POST /api/team/create` - 创建队伍
-- `POST /api/team/join` - 加入队伍
-- `GET /api/team/<id>` - 获取队伍信息
-
-### 2. 小队战术功能
-
-预留接口：
-- `POST /api/tactics/create` - 创建战术
-- `GET /api/tactics/list` - 获取战术列表
-
-### 3. AI视觉识别
-
-预留接口：
-- `POST /api/video/upload` - 上传视频
-- `POST /api/video/analyze` - 动作分析
-
----
-
-## 常见问题
-
-### Q: 后端无法启动？
-
-A: 检查是否安装依赖：
 ```bash
-pip install flask flask-cors
+npm ci --prefix cloud
+npm ci --prefix cloud/api
+npm test --prefix cloud
 ```
 
-### Q: 前端无法连接后端？
+## 参与开发
 
-A: 确保：
-1. 后端已启动（`python app.py`）
-2. 端口5000未被占用
-3. 前端使用 Live Server 运行（不能直接双击HTML）
-
-### Q: 如何修改球星模板？
-
-A: 编辑 `backend/config/matching_rules.py` 中的 `STAR_TEMPLATES_ACTIVE` 列表
-
-### Q: 数据存储在哪里？
-
-A: SQLite数据库文件：`backend/data/basketball.db`
-
----
-
-## 技术栈
-
-- **前端**: HTML + CSS + JavaScript（纯原生）
-- **后端**: Python Flask
-- **数据库**: SQLite
-- **跨域**: Flask-CORS
-
----
-
-## 版本信息
-
-- V1.0: 核心功能实现
-  - 球星资料展示
-  - 天赋分析匹配
-  - 排行榜功能
-  - 数据本地存储
+欢迎通过 [Issues](https://github.com/CurryHeng/HoopVerse/issues) 报告问题或提出建议。提交代码前请运行相关测试，不要提交 `.env`、服务密钥、本地数据库或球友的私人照片。
