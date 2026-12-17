@@ -15,6 +15,9 @@ env/
 
 # 环境变量（重要！包含API Key）
 .env
+node_modules/
+cloud/.local/
+cloud/dist/
 
 # 数据库文件（可选，看你是否需要保留用户数据）
 # data/basketball.db

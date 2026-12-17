@@ -1,0 +1,11 @@
+{
+ "name": "basketball-migration",
+ "private": true,
+ "type": "module",
+ "scripts": {
+  "test": "node --test test.mjs http.test.mjs frontend.test.mjs"
+ },
+ "devDependencies": {
+  "@electric-sql/pglite": "^0.3.15"
+ }
+}
