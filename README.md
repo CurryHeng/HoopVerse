@@ -97,4 +97,4 @@ npm test --prefix cloud
 
 ## 参与开发
 
-欢迎通过 [Issues](https://github.com/CurryHeng/HoopVerse/issues) 报告问题或提出建议。提交代码前请运行相关测试，不要提交 `.env`、服务密钥、本地数据库或球友的私人照片。
+欢迎通过 [Issues](https://github.com/CurryHeng/HoopVerse/issues) 报告问题或提出建议。请从独立分支向 `master` 提交 [Pull Request](https://github.com/CurryHeng/HoopVerse/pulls)，等待自动检查和人工审核通过后再合并。详见[贡献指南](CONTRIBUTING.md#提交代码并发起审核)。请勿提交 `.env`、服务密钥、本地数据库或球友的私人照片。
