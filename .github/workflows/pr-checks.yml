@@ -3,12 +3,13 @@ name: PR checks
 on:
   pull_request:
     branches: [master]
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: pr-checks-${{ github.event.pull_request.number }}
+  group: pr-checks-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -40,5 +41,12 @@ jobs:
       - run: npm ci --prefix cloud
       - run: npm ci --prefix cloud/api
       - run: npm test --prefix cloud
-      - name: Build the public site
-        run: node cloud/pages.mjs
+      - name: Rehearse the Pages build without publishing
+        env:
+          GIT_AUTHOR_NAME: "HoopVerse CI"
+          GIT_AUTHOR_EMAIL: "ci@example.org"
+          GIT_COMMITTER_NAME: "HoopVerse CI"
+          GIT_COMMITTER_EMAIL: "ci@example.org"
+        run: |
+          git fetch --no-tags --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/gh-pages:refs/remotes/origin/gh-pages
+          node --input-type=module -e "import {stagePages} from './cloud/cd-pages.mjs'; console.log(stagePages(process.cwd()))"

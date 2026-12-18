@@ -34,9 +34,27 @@ node cloud/pages.mjs --preview
 
 预览时把输出目录作为静态根目录：`python -m http.server 8787 --bind 127.0.0.1 --directory <输出目录>`。预览连接真实后端，提交会写入线上库。不要将项目根目录作为静态根目录。
 
-## 发布与回退
+## 合并后自动部署
+
+向 `master` 发起 PR 时，GitHub Actions 只运行测试和静态站发布演练。合并后，`master` 的 push 事件会启动 [Deploy HoopVerse](https://github.com/CurryHeng/HoopVerse/actions/workflows/deploy.yml)。直接推送到该分支也会触发部署，请始终走 PR。管理员向 `gh-pages` 发布球星时仍走原有 Pages 流程。
+
+1. 重新检查合并后的版本。检查失败时，两端均不会发布。同一时间只运行一条生产流水线。发布前会检查 `master` 是否已有更新。
+2. 在 `hoopverse-production` 环境中比对 `/api/health` 的 `revision` 与 `git rev-parse HEAD:cloud/api`。第一次上线会写入版本标记。版本一致时跳过上传。否则通过锁定版本的 [CloudBase CLI 更新代码](https://docs.cloudbase.net/cli-v1/functions/code-update)，只操作 `basketball-api`，保留环境变量和网关配置。等待健康接口返回目标版本，再检查球星列表。
+3. 后端通过后，前端从最新 `gh-pages` 读取球星资料与图片。普通 Git 推送冲突时自动重建，最多尝试三次。工作流[显式请求 Pages 构建](https://docs.github.com/en/rest/pages/pages#request-a-github-pages-build)，并核对 `/site-version.json` 和首页。相同版本已在线时跳过发布。
+
+首次合并 CD 配置会更新两端。数据库迁移、云函数运行时、环境变量或域名修改需要独立安排。涉及不兼容改动时先保证后端能兼容旧前端，再合并前端变更。增加页面或脚本时也要更新 `pages.mjs` 的公开文件清单。
+
+### 凭据与轮换
+
+- 在 **Settings → Environments → hoopverse-production** 保持仅允许 `master` 分支部署。仅云函数更新步骤使用环境机密 `CLOUDBASE_DEPLOY_KEY`。不要在普通仓库变量、PR 工作流或前端放置它。部署脚本用它换取短期凭据，不需要复制函数运行时的密钥。
+- 专用环境密钥 `HoopVerse-CD-master` 于 **2027-06-16** 到期，具有[该环境的管理员权限](https://cloud.tencent.com/document/api/876/129835)。到期前在 CloudBase 创建替代密钥，更新同名 GitHub 环境机密，用新密钥完成访问验证后回收旧密钥。审核时重点检查工作流、部署脚本及依赖变更。
+
+### 失败处理与回退
+
+在 Actions 的部署记录中查看失败阶段。修复网络或权限问题后，选择 **Run workflow** 并选择 `master` 可重试最新版本。后端检查未通过时前端会停止。若后端已经更新而前端失败，后端仍保持新版本。需要回退时，在独立分支撤回对应代码改动，通过 PR 合并触发重新部署。不要回滚数据库或强制覆盖 `gh-pages`。
+
+## 首次建站或手动维护
 
 1. 前端先运行 `git fetch origin gh-pages` 更新远端跟踪分支，再运行 `node cloud/pages.mjs`。构建会复用 `origin/gh-pages` 中的静态 JSON 及对应图片。检查新输出目录，仅将其内容提交至同一版本的 `gh-pages`，保留 CNAME 和 .nojekyll。分支若有更新，重新拉取并构建。不要从项目根目录全量发布。检查 Pages 构建成功、HTTP 跳转和 HTTPS 页面。
-2. 后端需先登录 CloudBase CLI。确认 `cloud/config.cjs` 目标和环境变量，设置进程变量 `TCB_CLI_BIN`（CLI 的 JS 入口路径）、`BALL_SERVICE_KEY`（服务密钥）以及需要保留的可选 AI 配置，再运行 `node cloud/deploy.mjs --force`。仅部署 `cloud/api`。检查网关的 `/api/health` 和 `/api/players`，再实际验证登录与审核。
+2. 完整部署后端需先登录 CloudBase CLI。确认 `cloud/config.cjs` 目标和环境变量，设置进程变量 `TCB_CLI_BIN`（CLI 的 JS 入口路径）、`BALL_SERVICE_KEY`（服务密钥）、`BALL_GITHUB_TOKEN`（球星发布令牌）以及需要保留的可选 AI 配置，再运行 `node cloud/deploy.mjs --force`。仅部署 `cloud/api`。检查网关的 `/api/health` 和 `/api/players`，再实际验证登录与审核。
 3. `node cloud/migrate.mjs` 只在内存库试导入。**当前库已经迁移**，不要重跑建表 SQL 或加 `--apply`。后续数据更新走网站或经备份的增量迁移。
-4. 前端需要撤回时在独立的发布分支回退对应提交，后端用已验证的旧代码重新部署。不要回滚或清空线上数据库来撤回网页代码。

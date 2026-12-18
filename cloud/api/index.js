@@ -1,4 +1,5 @@
 import express from 'express'
+import {existsSync,readFileSync} from 'node:fs'
 import { rateLimit } from 'express-rate-limit'
 import {rest} from './store.js'
 import {auth,requireUser} from './auth.js'
@@ -27,11 +28,13 @@ app.use((req,res,next)=>{
   next()
 })
 const api=express.Router()
+const release=new URL('./release.txt',import.meta.url)
+const revision=existsSync(release)?readFileSync(release,'utf8').trim():undefined
 const throttle=limit=>rateLimit({windowMs:60000,limit,message:{error:'操作太频繁，请稍候再试'}})
 api.use(express.json({limit:'24kb'}))
 api.get('/health',async (req,res)=>{
   await rest('ball_players?select=id&limit=1')
-  res.json({success:true,service:'basketball-api'})
+  res.json({success:true,service:'basketball-api',revision})
 })
 auth(api,throttle(25))
 api.get('/admin/ai-status',throttle(2),async(req,res)=>res.json(await probeSchool()))

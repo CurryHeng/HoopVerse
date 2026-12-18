@@ -1,0 +1,68 @@
+name: Deploy HoopVerse
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hoopverse-production
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    if: github.repository == 'CurryHeng/HoopVerse' && github.ref == 'refs/heads/master'
+    uses: ./.github/workflows/pr-checks.yml
+
+  api:
+    name: Update and verify basketball-api
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: hoopverse-production
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm ci --prefix cloud/api --omit=dev --ignore-scripts
+      - run: npm ci --prefix cloud/cd --ignore-scripts
+      - name: Check for a newer merge
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current=$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha)
+          echo "sha=$current" >> "$GITHUB_OUTPUT"
+      - name: Update code only and check live revision
+        if: steps.latest.outputs.sha == github.sha
+        env:
+          TCB_CLI_BIN: cloud/cd/node_modules/@cloudbase/cli/bin/tcb
+          CLOUDBASE_DEPLOY_KEY: ${{ secrets.CLOUDBASE_DEPLOY_KEY }}
+        run: node cloud/cd-api.mjs
+
+  pages:
+    name: Publish and verify basketball.curry.xin
+    needs: api
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Publish from the latest player snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          node cloud/cd-pages.mjs
