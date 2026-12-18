@@ -392,6 +392,7 @@
   {
     "id": 27,
     "name": "Chris Paul",
+    "nameCn": "克里斯·保罗",
     "nickname": "CP3",
     "team": "San Antonio Spurs",
     "teamAbbr": "SAS",
@@ -399,10 +400,9 @@
     "height": "6'0\" (183 cm)",
     "weight": "175 lbs (79 kg)",
     "honors": "12x All-Star, 11x All-NBA, 9x All-Defensive, 5x Assist Leader",
-    "profileImage": "images/chris_paul_profile.jpg",
-    "actionGif": "images/chris_paul_profile.jpg",
     "actionDescription": "控场大师传球艺术，CP3的球队大脑",
-    "nameCn": "克里斯·保罗"
+    "profileImage": "images/7a2ba95b-4a92-4348-b9c3-b4b5f3cc42d2.jpeg",
+    "actionGif": "images/chris_paul_profile.jpg"
   },
   {
     "id": 28,
