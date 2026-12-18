@@ -302,6 +302,7 @@
   {
     "id": 21,
     "name": "Victor Wembanyama",
+    "nameCn": "维克托·文班亚马",
     "nickname": "外星人",
     "team": "San Antonio Spurs",
     "teamAbbr": "SAS",
@@ -309,10 +310,9 @@
     "height": "7'4\" (224 cm)",
     "weight": "210 lbs (95 kg)",
     "honors": "Rookie of the Year, Blocks Leader, All-Rookie First Team",
-    "profileImage": "images/victor_wembanyama_profile.jpg",
-    "actionGif": "images/victor_wembanyama_profile.jpg",
     "actionDescription": "外星人般的全能身手，法国独角兽的惊艳首秀",
-    "nameCn": "维克托·文班亚马"
+    "profileImage": "images/6d2be2a3-f3b4-4aa2-bfd1-b47741f821dd.jpeg",
+    "actionGif": "images/victor_wembanyama_profile.jpg"
   },
   {
     "id": 22,
