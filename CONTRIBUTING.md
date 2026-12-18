@@ -117,8 +117,8 @@
 1. 按 [README 的本地运行说明](README.md#本地运行) 准备开发环境。没有仓库写入权限时，先 Fork 再从自己的仓库提交 PR。
 2. 从最新的 `master` 创建功能分支。每个 PR 聚焦一项改动。
 3. 修改后运行[相关测试](README.md#运行测试)，检查 `git diff --cached`，提交并推送功能分支。
-4. 在 GitHub 的 **Pull requests** 页面选择 **New pull request**，目标分支选 `master`，来源选自己的功能分支。按模板说明改动、验证结果和部署影响。还在开发时可先创建草稿。
-5. 准备好后点击 **Ready for review**，请维护者查看 **Files changed** 和 **Checks**。有修改意见时继续推送到同一分支，检查会重新运行。
+4. 在 GitHub 的 **Pull requests** 页面选择 **New pull request**，目标分支选 `master`，来源选自己的功能分支。按模板说明改动、验证结果和部署影响，点击 **Create pull request** 直接发起正式 PR。
+5. 请维护者查看 **Files changed** 和 **Checks**。有修改意见时继续推送到同一分支，检查会重新运行。
 6. 等待审核通过再合并。PR 检查仅运行 Flask 测试、云端代码的本地测试和静态站构建。正式发布另按[线上维护指南](cloud/README.md)执行。
 
 ### 代码规范
