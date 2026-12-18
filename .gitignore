@@ -20,6 +20,7 @@ env/
 node_modules/
 cloud/.local/
 cloud/dist/
+cloud/api/release.txt
 
 # 本地用户数据和 SQLite 日志不进入源码仓库
 data/*.db

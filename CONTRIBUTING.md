@@ -119,7 +119,7 @@
 3. 修改后运行[相关测试](README.md#运行测试)，检查 `git diff --cached`，提交并推送功能分支。
 4. 在 GitHub 的 **Pull requests** 页面选择 **New pull request**，目标分支选 `master`，来源选自己的功能分支。按模板说明改动、验证结果和部署影响，点击 **Create pull request** 直接发起正式 PR。
 5. 请维护者查看 **Files changed** 和 **Checks**。有修改意见时继续推送到同一分支，检查会重新运行。
-6. 等待审核通过再合并。PR 检查仅运行 Flask 测试、云端代码的本地测试和静态站构建。正式发布另按[线上维护指南](cloud/README.md)执行。
+6. 等待审核通过再合并。PR 检查只测试和演练构建。合并到 `master` 会自动更新正式站，请先确认数据库、密钥等前置变更已经完成。合并后到 **Actions → Deploy HoopVerse** 查看发布结果。遇到失败时按[线上维护指南](cloud/README.md)处理。
 
 ### 代码规范
 

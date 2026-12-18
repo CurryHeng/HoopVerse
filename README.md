@@ -77,7 +77,7 @@ python -m flask --app app run --host 127.0.0.1 --port 5000
 
 - **修改页面**：从 [index.html](./index.html)、[css/](./css/) 和 [js/](./js/) 入手。[js/cloud.js](./js/cloud.js) 负责选择线上 API 地址。
 - **调整匹配规则**：本地使用 [matching_rules.py](./backend/config/matching_rules.py)，云端使用 [rules.json](./cloud/api/rules.json)。修改后请分别验证两端结果。
-- **发布更新**：`master` 保存源码。推送源码不会自动更新正式站。前端用 `node cloud/pages.mjs` 构建，仅发布输出目录；后端单独部署云函数。详见[线上维护指南](./cloud/README.md)。
+- **发布更新**：PR 先运行测试和静态站构建演练。合并到 `master` 后，[Deploy HoopVerse](https://github.com/CurryHeng/HoopVerse/actions/workflows/deploy.yml) 会重新测试、更新并验证 CloudBase 云函数，再发布 GitHub Pages。数据库迁移和运行配置仍需单独处理。详见[线上维护指南](./cloud/README.md)。
 
 ## 运行测试
 

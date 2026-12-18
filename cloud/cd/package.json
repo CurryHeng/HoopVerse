@@ -1,0 +1,7 @@
+{
+  "name": "hoopverse-deploy",
+  "private": true,
+  "dependencies": {
+    "@cloudbase/cli": "3.10.1"
+  }
+}

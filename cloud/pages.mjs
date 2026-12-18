@@ -12,8 +12,12 @@ const git=(...args)=>execFileSync('git',args,{cwd:root,maxBuffer:10*1024*1024})
 const snapshot=existsSync(join(root,'.git')) && git('branch','-r','--list','origin/gh-pages').length
   ? git('rev-parse','origin/gh-pages').toString().trim() : null
 const published=snapshot && git('ls-tree',snapshot,'data/players.json').length
+if(process.argv.includes('--release')){
+  assert(!preview && published,'Release requires published gh-pages/data/players.json')
+}
 const manifest=published?git('show',snapshot+':data/players.json'):readFileSync(join(root,'data','players.json'))
 const players=JSON.parse(manifest.toString('utf8'))
+if(process.argv.includes('--release'))assert(Array.isArray(players)&&players.length,'Empty published player list')
 const files=['index.html','contribute.html','image-search.html','js/cloud.js','js/main.js','js/auth.js','js/review.js',
   'js/contribute.js','js/image-search.js','css/style.css','css/contribute.css','css/image-search.css','images/basketball-placeholder.svg']
 const media=new Set()
