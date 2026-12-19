@@ -595,10 +595,24 @@
     <div id="detail-page" class="page hidden">
         <div class="detail-container">
             <div class="detail-left">
-                <div class="detail-image-wrapper">
-                    <div id="detail-image-loading" class="image-loading">加载中...</div>
-                    <img id="detail-image" class="detail-image" src="" alt="">
-                </div>
+                <section id="player-album" aria-label="球星相册">
+                    <button type="button" id="album-open" class="detail-image-wrapper" aria-label="放大查看照片">
+                        <span id="detail-image-loading" class="image-loading">加载中...</span>
+                        <img id="detail-image" class="detail-image" alt="">
+                        <span id="album-position" class="album-position" aria-live="polite"></span>
+                    </button>
+                    <div id="album-thumbnails" class="album-thumbnails hidden"></div>
+                    <button type="button" id="album-retry" class="hidden">相册加载失败，点击重试</button>
+                    <dialog id="album-viewer" aria-label="球星照片大图">
+                        <button type="button" id="album-close" aria-label="关闭大图" autofocus>×</button>
+                        <img id="album-large" alt="">
+                        <div class="album-controls">
+                            <button type="button" id="album-prev" aria-label="上一张">‹</button>
+                            <span id="album-caption" aria-live="polite"></span>
+                            <button type="button" id="album-next" aria-label="下一张">›</button>
+                        </div>
+                    </dialog>
+                </section>
                 <div class="detail-info">
                     <h2 id="detail-name" class="detail-name"></h2>
                     <div id="detail-nickname" class="detail-nickname"></div>

@@ -267,7 +267,7 @@ async function loadAdminUploads() {
 }
 
 async function approveUpload(uploadId) {
-    if (!confirm('确定采用该图片？将替换当前球员的图片配置。')) return;
+    if (!confirm('确定采用该图片？新头像会显示在首页，之前采用的头像会保留在球星相册中。')) return;
     const data = await apiFetch(`/api/admin/uploads/${uploadId}/approve`, { method: 'POST' });
     if (data.success) {
         alert('已采用！' + (data.path ? ' 图片路径：' + data.path : ''));
@@ -750,23 +750,110 @@ function renderCards() {
     });
 }
 
+let albumRequest;
+
+async function showAlbum(player) {
+    albumRequest?.abort();
+    const request = new AbortController();
+    albumRequest = request;
+    const image = document.getElementById('detail-image');
+    const loading = document.getElementById('detail-image-loading');
+    const open = document.getElementById('album-open');
+    const position = document.getElementById('album-position');
+    const strip = document.getElementById('album-thumbnails');
+    const retry = document.getElementById('album-retry');
+    const viewer = document.getElementById('album-viewer');
+    const large = document.getElementById('album-large');
+    const previous = document.getElementById('album-prev');
+    const next = document.getElementById('album-next');
+    const caption = document.getElementById('album-caption');
+    let photos = [player.profileImage];
+    let selected = 0;
+
+    function select(index) {
+        strip.children[selected]?.removeAttribute('aria-current');
+        selected = (index + photos.length) % photos.length;
+        const thumb = strip.children[selected];
+        if (thumb) {
+            thumb.setAttribute('aria-current', 'true');
+            strip.scrollLeft = thumb.offsetLeft - (strip.clientWidth - thumb.offsetWidth) / 2;
+        }
+        if (image.getAttribute('src') !== photos[selected]) {
+            loading.textContent = '加载中…';
+            loading.style.display = 'flex';
+            image.src = photos[selected];
+        }
+        image.alt = player.name + ' · ' + (selected === 0 ? '当前头像' : '历史照片 ' + selected);
+        const count = (selected + 1) + ' / ' + photos.length;
+        position.textContent = photos.length > 1 ? '球星相册  ' + count : '查看大图';
+        previous.hidden = next.hidden = photos.length < 2;
+        caption.textContent = image.alt + '  ' + count;
+        if (viewer.open) {
+            large.alt = image.alt;
+            large.src = photos[selected];
+        }
+    }
+
+    image.onload = () => loading.style.display = 'none';
+    image.onerror = () => loading.textContent = '照片加载失败';
+    open.onclick = () => {
+        viewer.showModal();
+        select(selected);
+    };
+    document.getElementById('album-close').onclick = () => viewer.close();
+    previous.onclick = () => select(selected - 1);
+    next.onclick = () => select(selected + 1);
+    viewer.onkeydown = event => {
+        if (event.key === 'ArrowLeft') previous.click();
+        if (event.key === 'ArrowRight') next.click();
+    };
+    strip.replaceChildren();
+    strip.classList.add('hidden');
+    retry.classList.add('hidden');
+    retry.onclick = () => showAlbum(player);
+    select(0);
+
+    try {
+        const response = await fetch(`${API_BASE}/api/players/${player.id}/photos`, {
+            signal: AbortSignal.any([request.signal, AbortSignal.timeout(8000)])
+        });
+        const data = await response.json();
+        if (request.signal.aborted) return;
+        if (!response.ok || !data.success || !Array.isArray(data.photos)) throw Error();
+        const urls = data.photos.map(mediaSrc).filter(Boolean);
+        if (!urls.length) return;
+        if (player.profileImage.split('?v=')[0] === urls[0]) urls[0] = player.profileImage;
+        photos = urls;
+        if (photos.length > 1) {
+            photos.forEach((url, index) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.onclick = () => select(index);
+                const photo = new Image();
+                photo.loading = 'lazy';
+                photo.alt = index === 0 ? '当前头像' : '历史照片 ' + index;
+                photo.src = url;
+                button.append(photo);
+                strip.append(button);
+            });
+            strip.classList.remove('hidden');
+        }
+        select(0);
+    } catch {
+        if (!request.signal.aborted) retry.classList.remove('hidden');
+    }
+}
+
 function showDetail(player) {
     homePage.classList.add('hidden');
     detailPage.classList.remove('hidden');
     window.scrollTo(0, 0);
     
-    const detailImage = document.getElementById('detail-image');
-    const detailImageLoading = document.getElementById('detail-image-loading');
+    showAlbum(player);
     const detailGif = document.getElementById('detail-gif');
     const gifLoading = document.getElementById('gif-loading');
     
-    detailImageLoading.style.display = 'flex';
     gifLoading.style.display = 'flex';
-    
-    detailImage.src = player.profileImage;
-    detailImage.alt = player.name;
-    detailImage.onload = () => detailImageLoading.style.display = 'none';
-    detailImage.onerror = () => detailImageLoading.textContent = '图片未找到';
     
     // 检测是否是真实 GIF，静态图则应用 Ken Burns 动画
     const isRealGif = player.actionGif.split('?', 1)[0].endsWith('.gif');
