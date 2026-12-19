@@ -207,7 +207,37 @@ class ApiTestCase(unittest.TestCase):
         self.assertEqual(database.get_all_uploads()[0]["status"], "approved")
 
         players = self.client.get("/api/players").get_json()["data"]
-        self.assertIn("images/test_player_profile.png?v=", players[0]["profileImage"])
+        self.assertTrue(players[0]["profileImage"].startswith(response.get_json()["path"] + "?v="))
+
+    def test_player_album_keeps_approved_profiles_and_excludes_other_uploads(self):
+        database.set_user_admin(self.user_id, True)
+
+        def upload(name, player=1, kind="profile", approve=True):
+            path = f"/uploads/{name}.png"
+            (self.test_root / path.lstrip("/")).write_bytes(name.encode())
+            upload_id = database.save_image_upload("Test Player", player, kind, path, name, self.user_id)
+            if approve:
+                result = self.client.post(f"/api/admin/uploads/{upload_id}/approve", headers=self.headers)
+                self.assertEqual(result.status_code, 200)
+                return result.get_json()["path"]
+            return upload_id
+
+        legacy = upload("legacy", approve=False)
+        database.mark_image_upload_approved(legacy)
+        first = upload("first")
+        latest = upload("latest")
+        upload("pending", approve=False)
+        upload("action", kind="action")
+        other = upload("other", player=2, approve=False)
+        database.mark_image_upload_approved(other)
+
+        cover = self.client.get("/api/players").get_json()["data"][0]["profileImage"]
+        self.assertEqual(cover.split("?")[0], latest)
+        photos = self.client.get("/api/players/1/photos").get_json()["photos"]
+        self.assertEqual(photos, [latest, first, "/uploads/legacy.png"])
+        self.assertEqual((self.test_root / first).read_bytes(), b"first")
+        self.assertEqual((self.test_root / latest).read_bytes(), b"latest")
+        self.assertEqual(self.client.get("/api/players/2/photos").status_code, 404)
 
     def test_admin_approved_player_gets_ai_metadata_and_visuals(self):
         database.set_user_admin(self.user_id, True)

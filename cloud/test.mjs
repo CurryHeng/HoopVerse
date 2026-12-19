@@ -37,6 +37,13 @@ test('database locks records, imports once and changes a player only on approval
   await q("select ball_publish_image(2,'profileImage','cloud:test.jpg','images/test.jpg')")
   assert.equal(await image(),'images/test.jpg')
   assert.equal((await q("select file_path from ball_image_uploads"))[0].file_path,'images/test.jpg')
+  await db.exec(`insert into ball_image_uploads (player_id,player_name,image_type,file_path)
+    values (2,'Test','profile','cloud:new.jpg'),(2,'Test','profile','cloud:pending.jpg')`)
+  await q('select ball_approve_image(2)')
+  assert.equal(await image(),'cloud:new.jpg')
+  assert.deepEqual(await q(`select file_path from ball_image_uploads
+    where player_id=2 and status='approved' and image_type='profile' order by id desc`),
+    [{file_path:'cloud:new.jpg'},{file_path:'images/test.jpg'}])
   const data = {nickname:'guard',height:175,weight:70,position:'PG',playStyle:['投射']}
   const result = {scores:{shooting:91},totalScore:80,matchedStar:'Tester'}
   await q('select ball_analyze(1,$1,$2)',[JSON.stringify(data),JSON.stringify(result)])

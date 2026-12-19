@@ -38,6 +38,18 @@ export function media(api,requireUser,limiter){
     res.json({success:true,data:rows.map(({id,info})=>({...info,id,
       profileImage:signed(info.profileImage),actionGif:signed(info.actionGif)}))})
   })
+  api.get('/players/:id/photos',async(req,res)=>{
+    // Read the cover and its approved uploads together, including already published paths.
+    const [player]=await rest('ball_players?id=eq.'+req.params.id+
+      '&select=info->>profileImage,ball_image_uploads(file_path)'+
+      '&ball_image_uploads.status=eq.approved&ball_image_uploads.image_type=eq.profile'+
+      '&ball_image_uploads.order=id.desc')
+    if(!player)fail('找不到球员',404)
+    const paths=[...new Set([player.profileImage,...player.ball_image_uploads.map(r=>r.file_path)])]
+      .filter(path=>path && !path.endsWith('.svg'))
+    const signed=await sign(paths)
+    res.json({success:true,photos:paths.map(signed).filter(Boolean)})
+  })
   api.get('/gallery',async(req,res)=>{
     const photos=await listed('ball_game_photos?status=eq.approved&select=title,game_date,location,description,file_path,ball_users(username)&order=id.desc&limit=100')
     res.json({success:true,photos})

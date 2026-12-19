@@ -16,7 +16,7 @@ app.use((req,res,next)=>{
   const readOnly=origin==='http://basketball.curry.xin'
   if(readOnly){
     if(!['GET','OPTIONS'].includes(req.method)||req.get('authorization')||
-       !/^\/api\/(players|rankings(?:\/lineup)?|user\/\d+|gallery)$/.test(req.path))
+       !/^\/api\/(players(?:\/\d+\/photos)?|rankings(?:\/lineup)?|user\/\d+|gallery)$/.test(req.path))
       return res.status(403).json({error:'请通过 HTTPS 访问'})
   }else if(origin && !/^https:\/\/basketball\.curry\.xin$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin))
     return res.status(403).json({error:'来源不允许'})
