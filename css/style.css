@@ -293,12 +293,17 @@ body {
 }
 
 .detail-left {
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 1.5rem;
 }
 
 .detail-image-wrapper {
+    display: block;
+    width: 100%;
+    max-height: max(300px, calc(100dvh - 208px));
+    cursor: zoom-in;
     position: relative;
     aspect-ratio: 3/4;
     background: var(--bg-card);
@@ -308,9 +313,110 @@ body {
 }
 
 .detail-image {
+    display: block;
     width: 100%;
     height: 100%;
+    object-fit: contain;
+}
+
+.album-position {
+    position: absolute;
+    bottom: 14px;
+    right: 14px;
+    padding: 6px 12px;
+    border-radius: 20px;
+    background: rgba(0, 0, 0, .75);
+    color: white;
+    font-variant-numeric: tabular-nums;
+}
+
+.album-thumbnails {
+    position: relative;
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding: 12px 0 4px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+}
+
+.album-thumbnails button {
+    flex: 0 0 68px;
+    height: 68px;
+    padding: 3px;
+    background: transparent;
+    border: 2px solid transparent;
+    border-radius: 14px;
+    cursor: pointer;
+}
+
+.album-thumbnails button[aria-current] {
+    border-color: var(--primary);
+}
+
+.album-thumbnails img {
+    width: 100%;
+    height: 100%;
+    border-radius: 9px;
     object-fit: cover;
+}
+
+#album-retry {
+    color: var(--primary-light);
+    background: none;
+    border: none;
+    padding: 12px 0;
+    cursor: pointer;
+}
+
+#album-viewer {
+    margin: auto;
+    background: transparent;
+    border: 0;
+    color: white;
+    width: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    padding: 54px 12px 12px;
+}
+
+#album-viewer::backdrop {
+    background: rgba(0, 0, 0, .94);
+}
+
+#album-large {
+    display: block;
+    width: 100%;
+    height: calc(100dvh - 136px);
+    object-fit: contain;
+}
+
+#album-viewer button {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--bg-card-hover);
+    color: white;
+    cursor: pointer;
+    font-size: 26px;
+}
+
+#album-close {
+    position: absolute;
+    top: 6px;
+    right: 12px;
+}
+
+.album-controls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    gap: 16px;
+    padding-top: 12px;
+    font-size: 14px;
 }
 
 .detail-info {
@@ -489,7 +595,8 @@ body {
     }
     
     .detail-image-wrapper {
-        aspect-ratio: 16/9;
+        aspect-ratio: 1;
+        max-height: 58dvh;
     }
 }
 

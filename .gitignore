@@ -48,6 +48,7 @@ Thumbs.db
 # 用户上传的图片
 uploads/*
 !uploads/.gitkeep
+images/profile_[0-9]*_[0-9]*.*
 
 # PowerShell 脚本（可选）
 # fetch_nba.ps1

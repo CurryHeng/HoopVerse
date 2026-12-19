@@ -626,6 +626,18 @@ def get_all_uploads():
     return [dict(r) for r in rows]
 
 
+def approved_profile_uploads(player_id):
+    conn = get_db()
+    try:
+        return conn.execute("""
+            SELECT id, file_path FROM image_uploads
+            WHERE player_id = ? AND image_type = 'profile' AND status = 'approved'
+            ORDER BY id DESC
+        """, (player_id,)).fetchall()
+    finally:
+        conn.close()
+
+
 def mark_image_upload_approved(upload_id):
     conn = get_db()
     cursor = conn.cursor()

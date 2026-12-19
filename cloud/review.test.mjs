@@ -21,6 +21,33 @@ async function client(t,handle,isAdmin=true){
     method:body?'POST':'GET',body:body instanceof FormData?body:JSON.stringify(body)})
 }
 const image=Buffer.from('89504e470d0a1a0a01020304','hex')
+test('player album only signs approved portraits and keeps the current cover first',async t=>{
+  const api=await client(t,(url,method,body)=>{
+    if(url.pathname.includes('/object/sign/')){
+      assert.deepEqual(body.paths,['cover.jpg','older.jpg'])
+      return Response.json(body.paths.map(path=>({path,signedURL:'https://example.test/'+path})))
+    }
+    assert.ok(url.pathname.endsWith('/ball_players'))
+    const query=url.searchParams
+    assert.equal(query.get('ball_image_uploads.status'),'eq.approved')
+    assert.equal(query.get('ball_image_uploads.image_type'),'eq.profile')
+    assert.equal(query.get('ball_image_uploads.order'),'id.desc')
+    assert.equal(query.get('select'),'info->>profileImage,ball_image_uploads(file_path)')
+    if(query.get('id')==='eq.2')return Response.json([])
+    if(query.get('id')==='eq.3')return Response.json([{profileImage:'images/basketball-placeholder.svg',ball_image_uploads:[]}])
+    assert.equal(query.get('id'),'eq.1')
+    return Response.json([{profileImage:'cloud:cover.jpg',ball_image_uploads:[
+      {file_path:'images/published.png'},{file_path:'cloud:cover.jpg'},
+      {file_path:'cloud:older.jpg'},{file_path:'images/published.png'}
+    ]}])
+  },false)
+  assert.deepEqual(await (await api('players/1/photos')).json(),{success:true,photos:[
+    'https://example.test/cover.jpg','images/published.png','https://example.test/older.jpg'
+  ]})
+  assert.equal((await api('players/2/photos')).status,404)
+  assert.deepEqual((await (await api('players/3/photos')).json()).photos,[])
+  assert.equal((await api('players/bad/photos')).status,400)
+})
 test('normal users cannot read pending photos, approve, publish or remove cloud copies',async t=>{
   const api=await client(t,()=>assert.fail('should stop at the admin check'),false)
   for(const path of ['admin/gallery','admin/publications'])assert.equal((await api(path)).status,403)

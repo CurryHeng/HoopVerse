@@ -11,6 +11,7 @@ import os
 import re
 import time
 import json
+import filecmp
 import shutil
 import uuid
 from datetime import date
@@ -571,13 +572,18 @@ def get_templates():
         'fun': fun
     })
 
-@app.route('/api/players', methods=['GET'])
-def api_players():
-    """返回球星数据（与 approve 操作同源，确保数据一致）"""
+def load_players():
     players_path = os.path.join(ROOT_DIR, 'data', 'players.json')
     if os.path.exists(players_path):
         with open(players_path, 'r', encoding='utf-8') as f:
-            players = json.load(f)
+            return json.load(f)
+
+
+@app.route('/api/players', methods=['GET'])
+def api_players():
+    """返回球星数据（与 approve 操作同源，确保数据一致）"""
+    players = load_players()
+    if players is not None:
         # 文件内容被管理员替换后路径可能不变，追加 mtime 让手机和电脑立即刷新缓存。
         for player in players:
             for field in ('profileImage', 'actionGif'):
@@ -589,6 +595,34 @@ def api_players():
                     player[field] = f"{asset_path}?v={os.stat(full_path).st_mtime_ns}"
         return jsonify({'success': True, 'data': players})
     return jsonify({'error': '数据文件不存在'}), 404
+
+
+def profile_path(player_id, upload_id, ext):
+    return f"images/profile_{player_id}_{upload_id}.{ext}"
+
+
+@app.get('/api/players/<int:player_id>/photos')
+def player_photos(player_id):
+    player = next((p for p in load_players() or [] if p['id'] == player_id), None)
+    if not player:
+        return jsonify(error='找不到球员'), 404
+    cover = (player.get('profileImage') or '').split('?', 1)[0]
+    photos = [cover] if cover and not cover.endswith('.svg') else []
+    cover_file = os.path.join(ROOT_DIR, cover)
+    for upload in db.approved_profile_uploads(player_id):
+        original = upload['file_path']
+        path = profile_path(player_id, upload['id'], original.rsplit('.', 1)[-1])
+        if not os.path.isfile(os.path.join(ROOT_DIR, path)):
+            # 旧版共用一个头像文件，历史照片仍可从审核通过的原图读取。
+            source = os.path.join(ROOT_DIR, original.lstrip('/'))
+            if not os.path.isfile(source):
+                continue
+            if os.path.isfile(cover_file) and filecmp.cmp(cover_file, source, shallow=False):
+                continue
+            path = original
+        if path != cover:
+            photos.append(path)
+    return jsonify(success=True, photos=photos)
 
 # ── 认证接口 ──────────────────────────────────────────
 
@@ -781,23 +815,17 @@ def admin_approve_upload(upload_id):
             return jsonify({'error': '文件不存在'}), 404
 
         # 确定目标目录和文件名
-        player_slug = upload['player_name'].lower().replace(' ', '_')
-        player_slug = re.sub(r'[^\w\-]', '_', player_slug)
         ext = upload['file_path'].rsplit('.', 1)[1].lower()
-
         if upload['image_type'] == 'profile':
-            dest_dir = os.path.join(ROOT_DIR, 'images')
-            dest_name = f"{player_slug}_profile.{ext}"
+            relative_path = profile_path(upload['player_id'], upload_id, ext)
         else:
-            dest_dir = os.path.join(ROOT_DIR, 'gifs')
-            dest_name = f"{player_slug}_action.{ext}"
+            player_slug = upload['player_name'].lower().replace(' ', '_')
+            player_slug = re.sub(r'[^\w\-]', '_', player_slug)
+            relative_path = f"gifs/{player_slug}_action.{ext}"
 
-        os.makedirs(dest_dir, exist_ok=True)
-        dest_path = os.path.join(dest_dir, dest_name)
-
-        # 复制文件
+        dest_path = os.path.join(ROOT_DIR, relative_path)
+        os.makedirs(os.path.dirname(dest_path), exist_ok=True)
         shutil.copy2(src_path, dest_path)
-        relative_path = f"images/{dest_name}" if upload['image_type'] == 'profile' else f"gifs/{dest_name}"
 
         # 更新 players.json
         players_path = os.path.join(ROOT_DIR, 'data', 'players.json')
